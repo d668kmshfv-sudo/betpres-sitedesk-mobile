@@ -11,8 +11,8 @@
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" href="assets/app-icon.png">
  <link rel="apple-touch-icon" href="assets/app-icon.png">
- <link rel="stylesheet" href="styles.css?v=1.0.7">
- <script src="app.js?v=1.0.7" defer></script>
+ <link rel="stylesheet" href="styles.css?v=1.0.8">
+ <script src="app.js?v=1.0.8" defer></script>
 </head>
 <body>
  <div id="gate" class="gate">
@@ -82,20 +82,24 @@
     <section id="statementView" class="view active" aria-labelledby="statementTitle">
      <div class="view-head"><div><p class="eyebrow">MESAČNÝ SÚPIS</p><h1 id="statementTitle">Súpis prác</h1></div><span id="statementStatus" class="status-chip"></span></div>
      <div class="month-strip"><div><span>OBDOBIE</span><strong id="selectedMonthLabel"></strong></div><div class="date-actions"><button type="button" id="previousMonth" class="icon-button" aria-label="Predchádzajúci mesiac">‹</button><input id="monthInput" type="month" aria-label="Vybrať mesiac"><button type="button" id="nextMonth" class="icon-button" aria-label="Nasledujúci mesiac">›</button></div></div>
-     <div id="statementHistory" class="statement-history" hidden><label for="approvedMonthSelect">Odsúhlasené súpisy</label><select id="approvedMonthSelect" aria-label="Otvoriť odsúhlasený mesiac"><option value="">Vyber mesiac</option></select><small>Schválené mesiace si môžeš prezrieť. Množstvá v nich už nemožno meniť.</small></div>
+     <div id="statementHistory" class="statement-history" hidden><label for="approvedMonthSelect">Staršie súpisy</label><select id="approvedMonthSelect" aria-label="Otvoriť starší mesiac"><option value="">Vyber mesiac</option></select><small>Pôvodné súpisy BETPRES aj odsúhlasené mesiace zostávajú viditeľné iba na čítanie.</small></div>
      <div id="statementLockMessage" class="notice warning" hidden></div>
      <div id="statementEmpty" class="empty-state" hidden><h2>Položky ešte nie sú pridelené</h2><p>Hlavný zhotoviteľ ti najprv nahrá položky súpisu. Potom tu budeš vypĺňať vykonané množstvá za jednotlivé mesiace.</p></div>
      <form id="statementForm" class="statement-form">
-      <div class="statement-overview" aria-label="Prehľad čerpania súpisu">
-       <div><span>Zmluva bez DPH</span><strong id="statementContractTotal">0,00 €</strong></div>
-       <div><span>Prestavané pred mesiacom</span><strong id="statementOtherTotal">0,00 €</strong></div>
-       <div><span>Prestavané do mesiaca</span><strong id="statementUsedTotal">0,00 €</strong></div>
-       <div class="statement-overview-remaining"><span>Zostáva po mesiaci</span><strong id="statementRemainingTotal">0,00 €</strong></div>
-      </div>
-      <p class="statement-help">Predchádzajúce množstvá zahŕňajú staršie súpisy BETPRES aj odsúhlasené mesiace v tomto portáli. Nový zápis nemôže prekročiť voľné zmluvné množstvo.</p>
+      <p class="statement-help">Staršie mesiace sú iba na čítanie. V novom mesiaci vyplň množstvo v modrom stĺpci; po schválení zostane súpis uzamknutý.</p>
+      <p id="statementReconcile" class="statement-validation" role="status" hidden></p>
       <p id="statementValidation" class="statement-validation" role="alert" hidden></p>
-      <div class="panel statement-panel"><div class="statement-table-head"><span>POLOŽKA / ZMLUVA</span><span>PRESTAVANÉ PRED MESIACOM</span><span>TENTO MESIAC</span><span>PRESTAVANÉ DO MESIACA</span><span>ZOSTÁVA PO MESIACI</span></div><div id="statementRows"></div><p id="statementDraftHint" class="draft-hint" role="status"></p><button type="button" class="secondary restore-draft" id="restoreStatementDraft" hidden>Obnoviť miestny návrh</button></div>
-      <div class="statement-footer"><div><span>Spolu za tento mesiac bez DPH</span><strong id="statementTotal">0,00 €</strong></div><div id="statementActions" class="statement-actions"><button type="submit" class="primary" id="saveStatementButton">Uložiť súpis</button><button type="button" id="submitStatementButton" class="secondary">Odoslať na schválenie</button></div></div>
+      <div class="statement-toolbar"><label for="statementSearch">Hľadať kód alebo položku<input id="statementSearch" type="search" autocomplete="off" placeholder="Hľadať v súpise"></label><span id="statementRowCount"></span></div>
+      <div class="panel statement-panel"><div class="statement-table-scroll"><table class="statement-table" aria-label="Mesačný súpis prác"><thead><tr><th rowspan="2">P. č.</th><th rowspan="2">Typ</th><th rowspan="2">Kód položky</th><th rowspan="2">Popis položky</th><th rowspan="2">MJ</th><th rowspan="2">Zmluvné množstvo</th><th rowspan="2">J. cena [EUR]</th><th rowspan="2">Cena celkom [EUR]</th><th colspan="2" class="current-col" id="statementCurrentPeriodHead">Aktuálne obdobie</th><th colspan="2">Prestavané minulé obdobia</th><th colspan="2">Prestavané spolu</th><th colspan="2">Zostatok</th></tr><tr><th class="current-col">Množstvo</th><th class="current-col">Cena [EUR]</th><th>Množstvo</th><th>Cena [EUR]</th><th>Množstvo</th><th>Cena [EUR]</th><th>Množstvo</th><th>Cena [EUR]</th></tr></thead><tbody id="statementRows"></tbody></table></div><p id="statementDraftHint" class="draft-hint" role="status"></p><button type="button" class="secondary restore-draft" id="restoreStatementDraft" hidden>Obnoviť miestny návrh</button></div>
+      <h2 class="statement-summary-heading">Rekapitulácia</h2>
+      <div class="statement-overview" aria-label="Rekapitulácia súpisu prác">
+       <div><span>Zmluvná cena celkom</span><strong id="statementContractTotal">0,00 €</strong></div>
+       <div><span>Prestavané do minulého obdobia</span><strong id="statementOtherTotal">0,00 €</strong></div>
+       <div class="statement-overview-current"><span>Na faktúru</span><strong id="statementTotal">0,00 €</strong></div>
+       <div><span>Prestavané spolu</span><strong id="statementUsedTotal">0,00 €</strong></div>
+       <div class="statement-overview-remaining"><span>Zostáva fakturovať</span><strong id="statementRemainingTotal">0,00 €</strong></div>
+      </div>
+      <div class="statement-footer"><span>Súpis je v eurách bez DPH.</span><div id="statementActions" class="statement-actions"><button type="submit" class="primary" id="saveStatementButton">Uložiť súpis</button><button type="button" id="submitStatementButton" class="secondary">Odoslať na schválenie</button></div></div>
      </form>
     </section>
    </main>

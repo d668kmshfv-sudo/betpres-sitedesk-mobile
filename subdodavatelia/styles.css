@@ -162,13 +162,20 @@ label small{color:#71828e;font-size:11px;font-weight:500}
 .statement-history small{color:#5a7282;font-size:11px;line-height:1.35}
 .statement-row input:disabled{opacity:1;border-color:#d5e1e8;background:#edf3f6;color:#193e58;-webkit-text-fill-color:#193e58}
 .statement-row.is-revised input:disabled{border-color:#e8b1a9;background:#fff7f5;color:#9d3029;-webkit-text-fill-color:#9d3029}
-.statement-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #cbdbe7;border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.statement-overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid #cbdbe7;border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
 .statement-overview>div{display:grid;gap:3px;min-width:0;padding:12px 15px;border-right:1px solid #e0e9ef}
 .statement-overview>div:last-child{border-right:0}
 .statement-overview span{color:#567084;font-size:10px;font-weight:780;text-transform:uppercase;letter-spacing:.03em}
 .statement-overview strong{color:#183d57;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .statement-overview .statement-overview-remaining{background:#eaf4ee}
 .statement-overview-remaining strong{color:#176947}
+.statement-overview .statement-overview-current{background:#eaf5fc}
+.statement-overview-current strong{color:#0b5684}
+.statement-summary-heading{margin:8px 2px -4px;color:#173b56;font-size:15px;font-weight:800}
+.statement-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px}
+.statement-toolbar label{width:min(360px,100%);font-size:11px}
+.statement-toolbar input{min-height:36px;padding:7px 11px;font-size:13px}
+.statement-toolbar>span{color:#587185;font-size:11px;font-weight:720;white-space:nowrap}
 .statement-help{margin:0 2px;color:#5b7385;font-size:12px;line-height:1.35}
 .statement-validation{margin:0;padding:10px 14px;border:1px solid #eab9b2;border-radius:10px;background:#fff3f1;color:#ae3428;font-size:12px;font-weight:760}
 .statement-table-head,.statement-row{grid-template-columns:minmax(230px,2.3fr) repeat(4,minmax(110px,.9fr));gap:11px}
@@ -213,4 +220,66 @@ label small{color:#71828e;font-size:11px;font-weight:500}
  .statement-metric small,.statement-current>small{font-size:10px;white-space:normal}
  .statement-current input{max-width:none}
  .statement-row.is-revised{padding-left:11px}
+}
+
+/* Dense spreadsheet view shared with the BETPRES owner statement. */
+.statement-panel{padding:0;overflow:hidden}
+.statement-table-scroll{max-height:calc(100vh - 390px);min-height:260px;overflow:auto;overscroll-behavior:contain}
+.statement-table{width:100%;min-width:1540px;border-collapse:separate;border-spacing:0;background:#fff;color:#243746;font-size:12px;font-variant-numeric:tabular-nums}
+.statement-table th{position:sticky;top:0;z-index:3;height:37px;padding:7px 9px;border-right:1px solid #c7d9e6;border-bottom:1px solid #c7d9e6;background:#105b8b;color:#fff;font-size:10px;font-weight:760;line-height:1.15;text-align:center;white-space:nowrap}
+.statement-table thead tr:nth-child(2) th{top:37px;background:#e8f1f8;color:#194d70}
+.statement-table th[rowspan]{vertical-align:middle}
+.statement-table th:nth-child(4),.statement-table td:nth-child(4){min-width:280px;max-width:360px}
+.statement-table .statement-row{display:table-row;min-height:0;padding:0;background:#fff}
+.statement-table .statement-row:nth-child(even){background:#f5f9fc}
+.statement-table .statement-row.is-revised{background:#fff0ec}
+.statement-table td{display:table-cell;height:55px;padding:7px 9px;border-right:1px solid #e2ebf1;border-bottom:1px solid #d6e3eb;vertical-align:middle;line-height:1.25}
+.statement-table td.num{text-align:right;white-space:nowrap}
+.statement-table td.statement-code{font-size:11px;font-weight:720;color:#1c587b;white-space:nowrap}
+.statement-table td.statement-description{min-width:280px;font-weight:650;white-space:normal;overflow-wrap:anywhere}
+.statement-table th:nth-child(4){left:0;z-index:5}
+.statement-table td:nth-child(4){position:sticky;left:0;z-index:1;background:inherit;box-shadow:1px 0 0 #d4e2eb}
+.statement-table td.current-col{background:#edf6ff}
+.statement-table thead tr:first-child th:nth-child(10),.statement-table thead tr:nth-child(2) th:nth-child(3),.statement-table thead tr:nth-child(2) th:nth-child(4),.statement-table td:nth-child(11),.statement-table td:nth-child(12){background:#eaf2f9}
+.statement-table thead tr:first-child th:nth-child(11),.statement-table thead tr:nth-child(2) th:nth-child(5),.statement-table thead tr:nth-child(2) th:nth-child(6),.statement-table td:nth-child(13),.statement-table td:nth-child(14){background:#f2f5f8}
+.statement-table thead tr:first-child th:nth-child(10),.statement-table thead tr:first-child th:nth-child(11){color:#194d70}
+.statement-table thead tr:first-child th:nth-child(12),.statement-table thead tr:nth-child(2) th:nth-child(7),.statement-table thead tr:nth-child(2) th:nth-child(8){background:#fff3dd;color:#5b4a27}
+.statement-table .statement-row.is-revised td.current-col{background:#ffebe7}
+.statement-table td.statement-current{min-width:120px;border-radius:0}
+.statement-table .statement-current input{width:90px;max-width:90px;height:34px;margin:0;padding:5px 7px;font-size:13px;text-align:right}
+.statement-table td.statement-remaining{background:#eef7f1;color:#135b3d;font-weight:730;border-radius:0}
+.statement-table .statement-row.is-over-limit td.statement-remaining,.statement-table .statement-row.is-negative-budget td.statement-remaining{background:#fff0ee;color:#ae3428}
+.statement-table td em{display:block;max-width:170px;margin-top:3px;color:#ae3428;font-size:10px;white-space:normal}
+.statement-table .reviewed-quantity{max-width:180px;font-size:10px;line-height:1.3}
+.statement-table .review-note{max-width:180px;white-space:normal}
+.statement-overview>div{min-height:58px}
+.statement-overview strong{font-size:16px}
+.statement-footer>span{font-size:12px;color:#617889}
+.statement-footer strong{font-size:16px}
+.statement-footer .statement-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:1100px){.statement-overview{grid-template-columns:repeat(3,minmax(0,1fr))}.statement-overview>div{border-bottom:1px solid #e0e9ef}}
+@media(max-width:760px){
+ .statement-toolbar{align-items:stretch;flex-direction:column;gap:4px}
+ .statement-toolbar label{width:100%}
+ .statement-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .statement-overview>div:last-child{grid-column:1/-1}
+ .statement-table-scroll{max-height:none;min-height:0;overflow:visible}
+ .statement-table{display:block;min-width:0;font-size:12px}
+ .statement-table thead{display:none}
+ .statement-table tbody{display:grid;gap:12px}
+ .statement-table .statement-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0 10px;border:1px solid #d5e3ec;border-radius:13px;overflow:hidden;box-shadow:0 2px 8px rgba(24,58,81,.05)}
+ .statement-table .statement-row td{grid-row:auto;grid-column:auto}
+ .statement-table td:nth-child(4){position:static;box-shadow:none}
+ .statement-table td,.statement-table td.num,.statement-table td.statement-current{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:none;height:auto;min-height:39px;padding:7px 10px;border:0;border-bottom:1px solid #e3ecf1;text-align:right;white-space:normal}
+ .statement-table td::before{content:attr(data-label);flex:0 0 auto;color:#678093;font-size:10px;font-weight:730;text-align:left}
+ .statement-table td:nth-child(4){grid-column:1/-1;min-width:0;max-width:none;display:block;text-align:left;font-size:13px}
+ .statement-table td:nth-child(4)::before{display:block;margin-bottom:3px}
+ .statement-table td:nth-child(3){grid-column:1/-1}
+ .statement-table td:nth-child(8),.statement-table td:nth-child(n+9){grid-column:1/-1}
+ .statement-table td.statement-current{display:flex;align-items:center;justify-content:space-between;min-height:47px}
+ .statement-table .statement-current{flex-wrap:wrap}
+ .statement-table .statement-current input{flex:0 0 85px}
+ .statement-table .reviewed-quantity,.statement-table .review-note{flex:1 0 100%;max-width:none;margin:2px 0 0;font-size:10px;text-align:left}
+ .statement-table td.statement-remaining{border-radius:0}
+ .statement-footer{display:flex;align-items:stretch;flex-direction:column}
 }

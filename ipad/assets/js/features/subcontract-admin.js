@@ -58,13 +58,15 @@
  }
  function sourceOpening(sourceItem,cutoff){
   let quantity=0,amount=0;
-  const sourceKey=String(sourceItem.budgetItemId||"").trim(),code=String(sourceItem.code||sourceItem.pc||"").trim().toLocaleLowerCase("sk"),description=String(sourceItem.description||"").trim().toLocaleLowerCase("sk"),documentId=String(sourceItem.sourceDocId||sourceItem.budgetDocId||"");
+  const sourceKey=String(sourceItem.budgetItemId||"").trim(),legacyId=String(sourceItem.id||"").trim();
   for(const historical of (state.workStatements||[]).filter(row=>row.projectId===state.selectedProjectId&&row.companyId===companyId&&String(row.period||"")<cutoff)){
    for(const item of historical.items||[]){
     if(String(item.type||"").toUpperCase()==="D")continue;
-    const sameBudget=sourceKey&&String(item.budgetItemId||"").trim()===sourceKey;
-    const sameText=code&&description&&String(item.code||item.pc||"").trim().toLocaleLowerCase("sk")===code&&String(item.description||"").trim().toLocaleLowerCase("sk")===description&&(!documentId||!String(item.sourceDocId||item.budgetDocId||"")||String(item.sourceDocId||item.budgetDocId)===documentId);
-    if(!sameBudget&&!sameText)continue;
+    const historicalKey=String(item.budgetItemId||"").trim();
+    const sameBudget=sourceKey&&historicalKey===sourceKey;
+    const sameLegacyItem=!sourceKey&&legacyId&&legacyId===String(item.id||"").trim();
+    // Repeated codes/descriptions are distinct financial items; never match by text.
+    if(!sameBudget&&!sameLegacyItem)continue;
     const current=workNumber(item.currentQty),price=workNumber(item.unitPrice);
     quantity+=current;amount+=Math.round(current*price*100)/100
    }
@@ -79,14 +81,14 @@
    for(const [index,item] of (latest.items||[]).entries()){
     if(String(item.type||"").toUpperCase()==="D"||!String(item.description||"").trim())continue;
     const sourceId=String(item.budgetItemId||item.id||`statement:${latest.id}:${index}`);
-    if(!byId.has(sourceId))byId.set(sourceId,{source_item_id:sourceId,code:String(item.code||item.pc||""),description:String(item.description||""),unit:String(item.unit||""),contract_qty:workNumber(item.contractQty),unit_price:workNumber(item.unitPrice),...sourceOpening(item,cutoff),sort_order:byId.size+1,is_active:true})
+    if(!byId.has(sourceId))byId.set(sourceId,{source_item_id:sourceId,item_number:String(item.pc||index+1),item_type:String(item.type||"K"),code:String(item.code||item.pc||""),description:String(item.description||""),unit:String(item.unit||""),contract_qty:workNumber(item.contractQty),unit_price:workNumber(item.unitPrice),...sourceOpening(item,cutoff),sort_order:byId.size+1,is_active:true})
    }
   }else for(const budget of (state.workBudgets||[]).filter(item=>item.projectId===state.selectedProjectId&&item.companyId===companyId)){
    sourceLabel="Úvodný súpis / rozpočet";
    for(const [index,item] of (budget.items||[]).entries()){
     if(String(item.type||"").toUpperCase()==="D"||!String(item.description||"").trim())continue;
     const sourceId=String(item.id||`budget:${budget.id}:${index}`);
-    if(!byId.has(sourceId))byId.set(sourceId,{source_item_id:sourceId,code:String(item.code||item.pc||""),description:String(item.description||""),unit:String(item.unit||""),contract_qty:workNumber(item.contractQty),unit_price:workNumber(item.unitPrice),opening_qty:0,opening_amount:0,opening_before_period:cutoff,sort_order:byId.size+1,is_active:true})
+    if(!byId.has(sourceId))byId.set(sourceId,{source_item_id:sourceId,item_number:String(item.pc||index+1),item_type:String(item.type||"K"),code:String(item.code||item.pc||""),description:String(item.description||""),unit:String(item.unit||""),contract_qty:workNumber(item.contractQty),unit_price:workNumber(item.unitPrice),opening_qty:0,opening_amount:0,opening_before_period:cutoff,sort_order:byId.size+1,is_active:true})
    }
   }
   return{items:[...byId.values()],sourceLabel};
@@ -110,7 +112,7 @@
   const active=publishedItems.filter(item=>item.is_active!==false);
   if(active.length!==items.length)return false;
   const existing=new Map(active.map(item=>[String(item.source_item_id),item]));
-  return items.every(item=>{const saved=existing.get(String(item.source_item_id));return saved&&["code","description","unit","opening_before_period"].every(key=>String(saved[key]||"")===String(item[key]||""))&&Number(saved.sort_order)===Number(item.sort_order)&&Math.abs(Number(saved.contract_qty)-Number(item.contract_qty))<.0001&&Math.abs(Number(saved.unit_price)-Number(item.unit_price))<.0001&&Math.abs(Number(saved.opening_qty||0)-Number(item.opening_qty||0))<.0001&&Math.abs(Number(saved.opening_amount||0)-Number(item.opening_amount||0))<.011})
+  return items.every(item=>{const saved=existing.get(String(item.source_item_id));return saved&&["item_number","item_type","code","description","unit","opening_before_period"].every(key=>String(saved[key]||"")===String(item[key]||""))&&Number(saved.sort_order)===Number(item.sort_order)&&Math.abs(Number(saved.contract_qty)-Number(item.contract_qty))<.0001&&Math.abs(Number(saved.unit_price)-Number(item.unit_price))<.0001&&Math.abs(Number(saved.opening_qty||0)-Number(item.opening_qty||0))<.0001&&Math.abs(Number(saved.opening_amount||0)-Number(item.opening_amount||0))<.011})
  }
  function renderScope(){
   scope=scopes.find(item=>item.company_id===companyId)||null;

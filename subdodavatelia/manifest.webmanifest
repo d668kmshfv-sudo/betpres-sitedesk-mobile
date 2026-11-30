@@ -1,7 +1,7 @@
 {
   "name": "BETPRES · Portál subdodávateľa",
   "short_name": "BETPRES Sub",
-  "description": "Stavebný denník, pracovníci a mesačné súpisy subdodávateľa.",
+  "description": "Mesačné súpisy prác subdodávateľa na pridelenej stavbe.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
