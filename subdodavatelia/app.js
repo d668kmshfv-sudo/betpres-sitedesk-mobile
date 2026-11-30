@@ -442,6 +442,14 @@
   }
   $("statementRowCount").textContent=`${visible} z ${state.items.length} položiek`
  }
+ let statementCompact=true;
+ function setStatementColumns(compact){
+  statementCompact=compact;
+  document.querySelector(".statement-table").classList.toggle("statement-overview-mode",compact);
+  $("statementPreviousHead").colSpan=compact?1:2;
+  $("statementBuiltHead").colSpan=compact?1:2;
+  $("toggleStatementColumns").textContent=compact?"Rozšírené stĺpce":"Prehľadné stĺpce"
+ }
  async function loadStatement(){
   if(!state.scopeId)return;
   const id=state.scopeId,period=state.month,request=++state.requestId;
@@ -790,6 +798,7 @@
   $("monthInput").addEventListener("change",event=>setMonth(event.target.value));
   $("approvedMonthSelect").addEventListener("change",event=>{if(event.target.value)setMonth(event.target.value)});
   $("statementSearch").addEventListener("input",filterStatementRows);
+  $("toggleStatementColumns").addEventListener("click",()=>setStatementColumns(!statementCompact));
   $("diaryForm").addEventListener("submit",event=>void saveDiary(event));
   for(const id of ["diaryWorks","diaryMachinery"])$(id).addEventListener("input",()=>{
    const works=$("diaryWorks").value,machinery=$("diaryMachinery").value;
