@@ -1,6 +1,6 @@
 (function(){
  "use strict";
- const VERSION="1.0.6";
+ const VERSION="1.0.7";
  const CONNECTION_KEY="betpres-subcontract-connection-v1";
  const SESSION_KEY="betpres-subcontract-session-v1";
  const PREFERRED_SCOPE_KEY="betpres-subcontract-preferred-scope-v1";
@@ -12,7 +12,7 @@
  const today=()=>{const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`};
  const monthNow=()=>today().slice(0,7);
  const viewNames={statement:"statementView"};
- const state={connection:null,session:null,scopes:[],scopeId:"",view:"statement",day:today(),month:monthNow(),diary:null,crew:null,ownerNotes:[],attachments:[],pendingAttachments:[],items:[],statement:null,statementRows:[],otherUsage:new Map(),requestId:0,loading:false};
+ const state={connection:null,session:null,scopes:[],scopeId:"",view:"statement",day:today(),month:monthNow(),diary:null,crew:null,ownerNotes:[],attachments:[],pendingAttachments:[],items:[],statements:[],statement:null,statementRows:[],otherUsage:new Map(),reservedUsage:new Map(),requestId:0,loading:false};
  let toastTimer=0,refreshPromise=null,draftStorageWarningShown=false;
 
  function showToast(message){const node=$("toast");node.textContent=message;node.classList.add("visible");clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove("visible"),3500)}
@@ -64,7 +64,7 @@
  function loadSession(){const data=safeRead(SESSION_KEY);return data?.access_token&&data?.refresh_token?data:null}
  function saveSession(data){state.session=data||null;if(data)safeStore(SESSION_KEY,data);else safeRemove(SESSION_KEY)}
  function clearPrivateView(){
-  state.scopes=[];state.scopeId="";state.diary=null;state.crew=null;state.ownerNotes=[];state.attachments=[];state.pendingAttachments=[];state.items=[];state.statement=null;state.statementRows=[];state.otherUsage=new Map();
+  state.scopes=[];state.scopeId="";state.diary=null;state.crew=null;state.ownerNotes=[];state.attachments=[];state.pendingAttachments=[];state.items=[];state.statements=[];state.statement=null;state.statementRows=[];state.otherUsage=new Map();state.reservedUsage=new Map();
   $("scopeSelect").innerHTML="";$("statementRows").innerHTML="";$("ownerNotes").innerHTML="";$("attachmentList").innerHTML="";$("diaryWorks").value="";$("diaryMachinery").value="";$("crewCount").value="0";
  }
  function showGate(){
@@ -142,7 +142,8 @@
  const filter=value=>encodeURIComponent(value);
  const activeScope=()=>state.scopes.find(scope=>scope.id===state.scopeId)||null;
  const diaryLocked=()=>Boolean(activeScope()?.diary_closed_at||state.diary?.status==="closed");
- const statementLocked=()=>Boolean(state.statement&&state.statement.status!=="draft");
+ const itemBeforePortal=item=>Boolean(item.opening_before_period&&state.month<item.opening_before_period);
+ const statementLocked=()=>Boolean((state.statement&&state.statement.status!=="draft")||(!state.statement&&state.items.length&&state.items.every(itemBeforePortal)));
  function dayLabel(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return value;const[y,m,d]=value.split("-").map(Number);return new Intl.DateTimeFormat("sk-SK",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(y,m-1,d))}
  function monthLabel(value){if(!/^\d{4}-\d{2}$/.test(value))return value;const[y,m]=value.split("-").map(Number);return new Intl.DateTimeFormat("sk-SK",{month:"long",year:"numeric"}).format(new Date(y,m-1,1))}
  function addDays(value,delta){const date=new Date(`${value}T12:00:00Z`);date.setUTCDate(date.getUTCDate()+delta);return date.toISOString().slice(0,10)}
@@ -383,19 +384,29 @@
  }
  function statementOther(item){
   const portal=state.otherUsage.get(item.id)||{quantity:0,amount:0};
-  return{quantity:portal.quantity+Number(item.opening_qty||0),amount:portal.amount+Number(item.opening_amount||0)}
+  const includesOpening=!item.opening_before_period||state.month>=item.opening_before_period;
+  return{quantity:portal.quantity+(includesOpening?Number(item.opening_qty||0):0),amount:portal.amount+(includesOpening?Number(item.opening_amount||0):0)}
  }
+ function statementReserved(item){return Number(item.opening_qty||0)+(state.reservedUsage.get(item.id)?.quantity||0)}
  function statementPrice(item,saved){return Number(saved?.unit_price_snapshot??item.unit_price)||0}
+ function renderStatementHistory(){
+  const approved=state.statements.filter(row=>row.status==="closed").sort((a,b)=>b.period.localeCompare(a.period));
+  $("statementHistory").hidden=!approved.length;
+  $("approvedMonthSelect").innerHTML='<option value="">Vyber mesiac</option>'+approved.map(row=>`<option value="${escapeHtml(row.period)}">${escapeHtml(monthLabel(row.period))} · odsúhlasený</option>`).join("");
+  $("approvedMonthSelect").value=approved.some(row=>row.period===state.month)?state.month:""
+ }
  function renderStatement(){
-  const status=state.statement?.status||"draft",locked=statementLocked(),hasItems=state.items.length>0;
-  $("statementStatus").textContent=status==="closed"?"Uzatvorený":status==="submitted"?"Odoslaný na schválenie":"Rozpracovaný";
+  const status=state.statement?.status||"draft",locked=statementLocked(),hasItems=state.items.length>0,legacyArchive=locked&&!state.statement;
+  $("statementStatus").textContent=status==="closed"?"Odsúhlasený":status==="submitted"?"Odoslaný na schválenie":locked?"Starší súpis BETPRES":"Rozpracovaný";
   $("statementStatus").classList.toggle("locked",status==="closed");$("statementStatus").classList.toggle("submitted",status==="submitted");
-  $("statementLockMessage").hidden=!locked;$("statementLockMessage").textContent=status==="closed"?"Hlavný zhotoviteľ tento súpis uzatvoril. Množstvá zostávajú viditeľné bez možnosti zmeny.":"Súpis je odoslaný na schválenie. Množstvá už nemôžeš meniť.";
-  $("statementEmpty").hidden=hasItems;$("statementForm").hidden=!hasItems;
+  $("statementLockMessage").hidden=!locked;$("statementLockMessage").textContent=status==="closed"?"Hlavný zhotoviteľ tento mesiac odsúhlasil. Súpis si môžeš prezrieť, množstvá už nemožno meniť.":status==="submitted"?"Súpis je odoslaný na schválenie. Množstvá už nemôžeš meniť.":"Staršie množstvá boli zapísané v súpisoch BETPRES pred sprístupnením portálu. Mesačné položky v tomto období tu nie sú k dispozícii.";
+  $("statementEmpty").hidden=hasItems||legacyArchive;$("statementForm").hidden=!hasItems||legacyArchive;
+  $("statementActions").hidden=locked;
+  renderStatementHistory();
   const rowsByItem=new Map(state.statementRows.map(row=>[row.work_item_id,row]));
   $("statementRows").innerHTML=state.items.map(item=>{
-   const savedRow=rowsByItem.get(item.id),qty=savedRow?.quantity??0,reviewed=savedRow?.reviewed_quantity,changed=reviewed!==null&&reviewed!==undefined&&Math.abs(Number(reviewed)-Number(qty))>.0005,price=statementPrice(item,savedRow),other=statementOther(item),unit=escapeHtml(item.unit||""),id=escapeHtml(item.id),contract=Number(item.contract_qty)||0;
-   return `<div class="statement-row ${changed?"is-revised":""}" data-work-item="${id}"><div class="statement-item"><code>${escapeHtml(item.code||"")}</code><strong>${escapeHtml(item.description||"Položka")}</strong><small>Zmluva: <b>${escapeHtml(valueText(contract))} ${unit}</b> × ${escapeHtml(currency.format(price))} / ${unit||"MJ"} · ${escapeHtml(currency.format(contract*Number(item.unit_price||0)))} bez DPH</small></div><div class="statement-metric statement-other"><span>Prestavané mimo mesiaca</span><strong>${escapeHtml(valueText(other.quantity))} ${unit}</strong><small>${escapeHtml(currency.format(other.amount))} bez DPH</small>${Number(item.opening_qty||0)>0?`<small>Pred portálom: ${escapeHtml(valueText(item.opening_qty))} ${unit}</small>`:""}</div><label class="statement-current"><span>Tento mesiac · ${unit||"MJ"}</span><input type="text" inputmode="decimal" autocomplete="off" data-quantity-for="${id}" value="${escapeHtml(String(qty))}" ${locked?"disabled":""} aria-label="Množstvo tento mesiac: ${escapeHtml(item.description)}"><small data-amount-for="${id}"></small>${changed?`<strong class="reviewed-quantity">Upravené BETPRES: ${escapeHtml(valueText(reviewed))} ${unit}</strong>${savedRow?.review_note?`<small class="review-note">${escapeHtml(savedRow.review_note)}</small>`:""}`:""}</label><div class="statement-metric statement-used"><span>Čerpané spolu</span><strong data-used-qty="${id}"></strong><small data-used-price="${id}"></small></div><div class="statement-metric statement-remaining"><span>Zostáva dočerpať</span><strong data-remaining-qty="${id}"></strong><small data-remaining-price="${id}"></small><em data-limit-for="${id}" hidden></em></div></div>`
+   const savedRow=rowsByItem.get(item.id),original=Number(savedRow?.quantity??0),reviewed=savedRow?.reviewed_quantity,changed=reviewed!==null&&reviewed!==undefined&&Math.abs(Number(reviewed)-original)>.0005,qty=locked&&reviewed!==null&&reviewed!==undefined?Number(reviewed):original,price=statementPrice(item,savedRow),other=statementOther(item),unit=escapeHtml(item.unit||""),id=escapeHtml(item.id),contract=Number(savedRow?.contract_qty_snapshot??item.contract_qty)||0,beforePortal=itemBeforePortal(item),openingVisible=(!item.opening_before_period||state.month>=item.opening_before_period)&&Number(item.opening_qty||0)>0;
+   return `<div class="statement-row ${changed?"is-revised":""}" data-work-item="${id}"><div class="statement-item"><code>${escapeHtml(item.code||"")}</code><strong>${escapeHtml(item.description||"Položka")}</strong><small>Zmluva: <b>${escapeHtml(valueText(contract))} ${unit}</b> × ${escapeHtml(currency.format(price))} / ${unit||"MJ"} · ${escapeHtml(currency.format(contract*price))} bez DPH</small></div><div class="statement-metric statement-other"><span>Pred mesiacom</span><strong>${escapeHtml(valueText(other.quantity))} ${unit}</strong><small>${escapeHtml(currency.format(other.amount))} bez DPH</small>${openingVisible?`<small>Z toho pred portálom: ${escapeHtml(valueText(item.opening_qty))} ${unit}</small>`:""}</div><label class="statement-current"><span>${status==="closed"?"Odsúhlasené":status==="submitted"?"Odoslané":"Tento mesiac"} · ${unit||"MJ"}</span><input type="text" inputmode="decimal" autocomplete="off" data-quantity-for="${id}" value="${escapeHtml(String(qty))}" ${locked||beforePortal?"disabled":""} aria-label="Množstvo tento mesiac: ${escapeHtml(item.description)}"><small data-amount-for="${id}"></small>${changed?`<strong class="reviewed-quantity">BETPRES upravil z ${escapeHtml(valueText(original))} na ${escapeHtml(valueText(reviewed))} ${unit}</strong>${savedRow?.review_note?`<small class="review-note">${escapeHtml(savedRow.review_note)}</small>`:""}`:""}${beforePortal&&!savedRow?`<small>Táto položka sa vypĺňa od ${escapeHtml(monthLabel(item.opening_before_period))}.</small>`:""}</label><div class="statement-metric statement-used"><span>Prestavané do mesiaca</span><strong data-used-qty="${id}"></strong><small data-used-price="${id}"></small></div><div class="statement-metric statement-remaining"><span>Zostáva po mesiaci</span><strong data-remaining-qty="${id}"></strong><small data-remaining-price="${id}"></small><em data-limit-for="${id}" hidden></em></div></div>`
   }).join("");
   $("saveStatementButton").disabled=locked;$("submitStatementButton").disabled=locked;
   const draft=readDraft("statement"),serverTime=Math.max(Date.parse(state.statement?.updated_at||"")||0,...state.statementRows.map(row=>Date.parse(row.updated_at||"")||0));
@@ -409,7 +420,7 @@
  async function loadStatement(){
   if(!state.scopeId)return;
   const id=state.scopeId,period=state.month,request=++state.requestId;
-  state.items=[];state.statement=null;state.statementRows=[];state.otherUsage=new Map();$("statementRows").innerHTML="";$("statementTotal").textContent="…";
+  state.items=[];state.statements=[];state.statement=null;state.statementRows=[];state.otherUsage=new Map();state.reservedUsage=new Map();$("statementRows").innerHTML="";$("statementTotal").textContent="…";
   try{
    const [items,statements]=await Promise.all([
     rest(`/rest/v1/subcontract_work_items?scope_id=eq.${filter(id)}&select=id,scope_id,code,description,unit,contract_qty,unit_price,opening_qty,opening_amount,opening_before_period,sort_order,is_active&order=sort_order.asc,code.asc`),
@@ -424,21 +435,17 @@
      if(!Array.isArray(batch)||batch.length<1000)break
     }
    }
-   const earliestPeriod=(items||[]).filter(item=>item.is_active!==false).map(item=>String(item.opening_before_period||"")).filter(Boolean).sort().at(-1)||"";
-   if(earliestPeriod&&period<earliestPeriod&&request===state.requestId&&id===state.scopeId){
-    state.month=earliestPeriod;$("monthInput").value=earliestPeriod;$("selectedMonthLabel").textContent=monthLabel(earliestPeriod);
-    showToast(`Staršie práce sú už prevzaté zo súpisov BETPRES. Nové množstvá zapisuj od ${monthLabel(earliestPeriod)}.`);
-    void loadStatement();return
-   }
-   const rows=allRows.filter(row=>row.statement_id===statement?.id),otherUsage=new Map();
+   const rows=allRows.filter(row=>row.statement_id===statement?.id),otherUsage=new Map(),reservedUsage=new Map(),periodByStatement=new Map((statements||[]).map(row=>[row.id,row.period]));
    for(const row of allRows){
     if(row.statement_id===statement?.id)continue;
-    const usage=otherUsage.get(row.work_item_id)||{quantity:0,amount:0},quantity=Number(row.reviewed_quantity??row.quantity)||0;
-    usage.quantity+=quantity;usage.amount+=quantity*(Number(row.unit_price_snapshot)||0);otherUsage.set(row.work_item_id,usage)
+    const quantity=Number(row.reviewed_quantity??row.quantity)||0,amount=quantity*(Number(row.unit_price_snapshot)||0);
+    const reserved=reservedUsage.get(row.work_item_id)||{quantity:0,amount:0};reserved.quantity+=quantity;reserved.amount+=amount;reservedUsage.set(row.work_item_id,reserved);
+    if((periodByStatement.get(row.statement_id)||"")>=period)continue;
+    const previous=otherUsage.get(row.work_item_id)||{quantity:0,amount:0};previous.quantity+=quantity;previous.amount+=amount;otherUsage.set(row.work_item_id,previous)
    }
    if(request!==state.requestId||id!==state.scopeId||period!==state.month)return;
    const usedIds=new Set((rows||[]).map(row=>row.work_item_id));
-   state.items=Array.isArray(items)?items.filter(item=>item.is_active!==false||usedIds.has(item.id)):[];state.statement=statement;state.statementRows=rows;state.otherUsage=otherUsage;renderStatement()
+   state.items=Array.isArray(items)?items.filter(item=>item.is_active!==false||usedIds.has(item.id)):[];state.statements=statements||[];state.statement=statement;state.statementRows=rows;state.otherUsage=otherUsage;state.reservedUsage=reservedUsage;renderStatement()
   }catch(error){if(request===state.requestId)showToast(error.message)}
  }
  function quantityInputs(){return [...$("statementRows").querySelectorAll("[data-quantity-for]")]}
@@ -455,7 +462,7 @@
   let total=0,contractTotal=0,otherTotal=0,usedTotal=0,remainingTotal=0,invalidMessage="";
   for(const input of quantityInputs()){
    const item=state.items.find(row=>row.id===input.dataset.quantityFor);if(!item)continue;
-   const saved=state.statementRows.find(row=>row.work_item_id===item.id),other=statementOther(item),quantity=statementLocked()&&saved?.reviewed_quantity!==null&&saved?.reviewed_quantity!==undefined?Number(saved.reviewed_quantity):statementQuantity(input.value),price=statementPrice(item,saved),contract=Number(item.contract_qty)||0,available=Math.max(0,contract-other.quantity),historicalExcess=other.quantity>contract+.0005,over=quantity!==null&&quantity>available+.0005,amount=quantity===null?0:quantity*price,used=other.quantity+(quantity??0),remaining=Math.max(0,contract-used),contractAmount=contract*(Number(item.unit_price)||0),usedAmount=other.amount+amount,remainingAmount=Math.max(0,contractAmount-usedAmount);
+   const saved=state.statementRows.find(row=>row.work_item_id===item.id),other=statementOther(item),quantity=statementQuantity(input.value),price=statementPrice(item,saved),contract=Number(saved?.contract_qty_snapshot??item.contract_qty)||0,available=Math.max(0,Number(item.contract_qty||0)-statementReserved(item)),historicalExcess=other.quantity>contract+.0005,over=!input.disabled&&quantity!==null&&quantity>available+.0005,invalid=!input.disabled&&(quantity===null||over),amount=quantity===null?0:quantity*price,used=other.quantity+(quantity??0),remaining=Math.max(0,contract-used),contractAmount=contract*price,usedAmount=other.amount+amount,remainingAmount=Math.max(0,contractAmount-usedAmount);
    const row=input.closest(".statement-row"),find=selector=>row.querySelector(selector),unit=item.unit||"";
    find("[data-amount-for]").textContent=quantity===null?"—":`${currency.format(amount)} bez DPH`;
    find("[data-used-qty]").textContent=quantity===null?"—":`${valueText(used)} ${unit}`;
@@ -464,8 +471,8 @@
    find("[data-remaining-price]").textContent=quantity===null?"—":`${currency.format(remainingAmount)} bez DPH`;
    const note=find("[data-limit-for]");note.hidden=!over&&!historicalExcess;note.textContent=historicalExcess?`Staršie súpisy už presiahli zmluvné množstvo o ${valueText(other.quantity-contract)} ${unit}. Nové čerpanie je zablokované.`:over?`Možno zadať najviac ${valueText(available)} ${unit}.`:"";
    row.classList.toggle("is-over-limit",over);row.classList.toggle("is-negative-budget",historicalExcess||contractAmount-usedAmount<-.005);
-   input.classList.toggle("invalid",quantity===null||over);input.setAttribute("aria-invalid",String(quantity===null||over));
-   if(!invalidMessage&&(quantity===null||over))invalidMessage=quantity===null?`Skontroluj množstvo položky ${item.code||item.description}. Použi najviac tri desatinné miesta.`:`Položka ${item.code||item.description} má na tento mesiac zostatok najviac ${valueText(Math.max(0,available))} ${unit}.`;
+   input.classList.toggle("invalid",invalid);input.setAttribute("aria-invalid",String(invalid));
+   if(!invalidMessage&&invalid)invalidMessage=quantity===null?`Skontroluj množstvo položky ${item.code||item.description}. Použi najviac tri desatinné miesta.`:`Položka ${item.code||item.description} má na tento mesiac zostatok najviac ${valueText(available)} ${unit}.`;
    total+=amount;contractTotal+=contractAmount;otherTotal+=other.amount;usedTotal+=usedAmount;remainingTotal+=remainingAmount
   }
   $("statementTotal").textContent=currency.format(total);
@@ -479,9 +486,9 @@
  }
  async function persistStatement(){
   if(statementLocked())throw new Error("Tento súpis je už uzamknutý.");
-  const quantities=quantityInputs().map(input=>({work_item_id:input.dataset.quantityFor,quantity:statementQuantity(input.value)}));
+  const quantities=quantityInputs().filter(input=>!input.disabled).map(input=>({work_item_id:input.dataset.quantityFor,quantity:statementQuantity(input.value)}));
   if(quantities.some(row=>row.quantity===null))throw new Error("Skontroluj množstvá. Použi nezáporné čísla s najviac tromi desatinnými miestami.");
-  for(const row of quantities){const item=state.items.find(item=>item.id===row.work_item_id);if(item&&row.quantity>Math.max(0,Number(item.contract_qty)-statementOther(item).quantity)+.0005)throw new Error(`Položku ${item.code||item.description} nemožno prečerpať. Zadaj najviac ${valueText(Math.max(0,Number(item.contract_qty)-statementOther(item).quantity))} ${item.unit||""}.`)}
+  for(const row of quantities){const item=state.items.find(item=>item.id===row.work_item_id),available=item?Math.max(0,Number(item.contract_qty)-statementReserved(item)):0;if(item&&row.quantity>available+.0005)throw new Error(`Položku ${item.code||item.description} nemožno prečerpať. Zadaj najviac ${valueText(available)} ${item.unit||""}.`)}
   const scopeId=state.scopeId,period=state.month;
   let statement=state.statement;
   if(!statement){
@@ -741,6 +748,7 @@
   $("previousMonth").addEventListener("click",()=>setMonth(addMonths(state.month,-1)));
   $("nextMonth").addEventListener("click",()=>setMonth(addMonths(state.month,1)));
   $("monthInput").addEventListener("change",event=>setMonth(event.target.value));
+  $("approvedMonthSelect").addEventListener("change",event=>{if(event.target.value)setMonth(event.target.value)});
   $("diaryForm").addEventListener("submit",event=>void saveDiary(event));
   for(const id of ["diaryWorks","diaryMachinery"])$(id).addEventListener("input",()=>{
    const works=$("diaryWorks").value,machinery=$("diaryMachinery").value;

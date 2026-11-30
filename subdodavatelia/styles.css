@@ -156,6 +156,12 @@ label small{color:#71828e;font-size:11px;font-weight:500}
 @media(prefers-contrast:more){.panel,.summary-card,.day-strip,.month-strip,.empty-state{border-color:#688296}.status-chip{border-color:#355f7b}}
 
 /* Monthly statement: contract, other months, current entry and remaining budget. */
+.statement-history{display:flex;align-items:center;gap:12px;margin:-12px 0 16px;padding:10px 14px;border:1px solid #d7e3eb;border-radius:13px;background:#f9fbfd;color:#405e72}
+.statement-history label{flex:none;color:#24485f;font-size:12px;font-weight:790}
+.statement-history select{width:min(250px,100%);min-height:38px;padding:6px 10px;font-size:13px;font-weight:720}
+.statement-history small{color:#5a7282;font-size:11px;line-height:1.35}
+.statement-row input:disabled{opacity:1;border-color:#d5e1e8;background:#edf3f6;color:#193e58;-webkit-text-fill-color:#193e58}
+.statement-row.is-revised input:disabled{border-color:#e8b1a9;background:#fff7f5;color:#9d3029;-webkit-text-fill-color:#9d3029}
 .statement-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #cbdbe7;border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
 .statement-overview>div{display:grid;gap:3px;min-width:0;padding:12px 15px;border-right:1px solid #e0e9ef}
 .statement-overview>div:last-child{border-right:0}
@@ -184,6 +190,8 @@ label small{color:#71828e;font-size:11px;font-weight:500}
 .statement-current input.invalid{border-color:#c53d32;background:#fff4f2}
 @media(max-width:1050px){.statement-table-head,.statement-row{grid-template-columns:minmax(210px,2fr) repeat(4,minmax(105px,.8fr))}}
 @media(max-width:760px){
+ .statement-history{display:grid;gap:7px;margin:-9px 0 14px}
+ .statement-history select{width:100%}
  .month-strip{min-height:62px}
  .month-strip>div:first-child{display:none}
  .month-strip .date-actions{width:100%;display:flex}
