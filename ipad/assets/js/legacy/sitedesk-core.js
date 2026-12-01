@@ -1,6 +1,6 @@
 const BETPRES_LOGO_IMAGE=new URL("assets/images/navigation-logo.png",document.baseURI).href;const DEFAULT_LETTERHEAD_IMAGE=new URL("assets/images/betpres-letterhead-2026.jpg",document.baseURI).href;let LETTERHEAD_IMAGE=DEFAULT_LETTERHEAD_IMAGE;
 const KEY="betpres-stavebna-evidencia-v7";const AUTO_BACKUP_KEY=KEY+"-auto-backup";const seed=window.SEED_DATA;const clone=o=>JSON.parse(JSON.stringify(o));
-const SITE_DESK_APP_VERSION="5.8.14";
+const SITE_DESK_APP_VERSION="5.8.15";
 const SITE_DESK_DB_NAME="betpres-sitedesk-localdb";
 const SITE_DESK_DB_VERSION=1;
 const SITE_DESK_SNAPSHOT_STORE="snapshots";
@@ -6358,7 +6358,7 @@ function addBudgetItemsToStatement(statement,budget,{replace=false}={}){
  (budget.items||[]).forEach(src=>{
   const exists=statement.items.some(x=>String(x.budgetItemId||"").trim()===String(src.id||"").trim());
   if(exists)return;
-   statement.items.push({id:uid("wi"),budgetItemId:src.id,sourceDocId:docId,sourceDocLabel:label,...(isWorkOrderDocument(docId,label)&&!(src.contractTotal&&!src.unitPrice)?{orderBillingMode:"measured"}:{}),pc:src.pc||"",type:src.type||"K",code:src.code||"",description:src.description||"",unit:src.unit||"",contractQty:src.contractQty||"",unitPrice:src.unitPrice||"",contractTotal:src.contractTotal||"",currentQty:""});
+   statement.items.push({id:uid("wi"),budgetItemId:src.id,sourceDocId:docId,sourceDocLabel:label,...(isWorkOrderDocument(docId,label)&&!(src.contractTotal&&!src.unitPrice)?{orderBillingMode:"measured"}:{}),pc:src.pc||"",type:src.type||"K",code:src.code||"",description:src.description||"",unit:src.unit||"",contractQty:src.contractQty||"",unitPrice:src.unitPrice||"",contractTotal:src.contractTotal||"",sectionLevel:src.sectionLevel,importSourceKey:src.importSourceKey||"",sourceSheet:src.sourceSheet||"",currentQty:""});
   added++
  });
  statement.status="draft";statement.updatedAt=new Date().toISOString();
@@ -6377,7 +6377,7 @@ function addManualRowsToStatement(statement,rows,label,preferredDocId=""){
  syncWorkItemsAcrossCompanyMonths(statement,docId);
  return rows.length
 }
-const workCatalogFields=["budgetItemId","sourceDocId","sourceDocLabel","pc","type","code","description","unit","contractQty","unitPrice","contractTotal","contractTotalAuto"];
+const workCatalogFields=["budgetItemId","sourceDocId","sourceDocLabel","pc","type","code","description","unit","contractQty","unitPrice","contractTotal","contractTotalAuto","sectionLevel","importSourceKey","sourceSheet"];
 function dedupeWorkStatementItems(statement){
  if(!statement||!Array.isArray(statement.items))return 0;
  const seen=new Map(),unique=[];let removed=0;
@@ -6476,7 +6476,7 @@ function budgetColumnOptions(selected=""){
 function detectBudgetHeaderRow(rows){
  const aliases=budgetHeaderAliases(),wanted=Object.values(aliases).flat().map(normalizeHeader);
  let best={index:0,score:0};
- rows.slice(0,80).forEach((row,index)=>{
+ rows.slice(0,300).forEach((row,index)=>{
   const cells=(row||[]).map(normalizeHeader);
   let score=0;
   cells.forEach(c=>{if(!c)return;if(wanted.includes(c))score+=3;else if(c.includes("popis")||c.includes("mnoz")||c.includes("cena")||c==="mj"||c.includes("kod"))score++});
@@ -6489,7 +6489,7 @@ function inferBudgetMapping(rows,headerIndex){
  Object.entries(aliases).forEach(([field,names])=>{
   const normalized=names.map(normalizeHeader);
   let idx=header.findIndex(h=>normalized.includes(h));
-  if(idx<0)idx=header.findIndex(h=>normalized.some(a=>h&&a&&(h.includes(a)||a.includes(h))));
+  if(idx<0)idx=header.findIndex(h=>normalized.some(a=>h&&a&&((a.length>=3&&h.includes(a))||(h.length>=5&&a.includes(h)))));
   if(idx>=0)mapping.columns[field]=idx
  });
  return mapping
@@ -6507,7 +6507,7 @@ function applyBudgetMappingToControls(mapping){
  budgetImportMapping=mapping||{headerRow:0,columns:{}};
  const headerSelect=$("budgetImportHeaderRow"),rows=budgetImportRowsRaw||[];
  if(headerSelect){
-  const max=Math.min(rows.length,80)||1;
+  const max=Math.min(rows.length,300)||1;
   headerSelect.innerHTML=Array.from({length:max},(_,i)=>`<option value="${i+1}" ${i===budgetImportMapping.headerRow?"selected":""}>Riadok ${i+1}${rows[i]?.some(v=>String(v||"").trim())?` – ${esc((rows[i]||[]).slice(0,5).map(v=>String(v||"").trim()).filter(Boolean).join(" | ").slice(0,80))}`:""}</option>`).join("")
  }
  Object.keys(budgetFieldLabels()).forEach(field=>{
@@ -6517,18 +6517,43 @@ function applyBudgetMappingToControls(mapping){
  })
 }
 function readBudgetCell(row,index){return index===undefined||index===null||index===""?"":String((row||[])[Number(index)]??"").trim()}
-function parseBudgetItemsFromMapping(rawRows,mapping){
+function parseBudgetItemsFromMapping(rawRows,mapping,sourceName=""){
  if(!rawRows.length)return[];
  const m=mapping||budgetMappingFromControls(),c=m.columns||{},items=[];
- rawRows.slice((m.headerRow||0)+1).forEach(row=>{
+ rawRows.slice((m.headerRow||0)+1).forEach((row,index)=>{
   if(!(row||[]).some(v=>String(v||"").trim()!==""))return;
   const pc=readBudgetCell(row,c.pc),code=readBudgetCell(row,c.code),description=readBudgetCell(row,c.description),unit=readBudgetCell(row,c.unit),qty=readBudgetCell(row,c.contractQty),unitPrice=readBudgetCell(row,c.unitPrice),total=readBudgetCell(row,c.contractTotal),typeRaw=readBudgetCell(row,c.type);
   if(!description&&!code&&!pc)return;
-  const isSection=!unit&&!qty&&!unitPrice&&!total&&description;
+  const isSection=typeRaw.toUpperCase()==="D"||!unit&&!qty&&!unitPrice&&!total&&description;
+  if(!isSection&&!unit&&!qty&&!unitPrice&&total&&!typeRaw) return;
   const type=isSection?"D":(typeRaw||"K");
-  items.push({id:uid("wbi"),pc,type,code,description:description||code||pc,unit,contractQty:qty,unitPrice,contractTotal:total})
+  items.push({id:uid("wbi"),pc,type,code,description:description||code||pc,unit,contractQty:qty,unitPrice,contractTotal:total,importSourceKey:sourceName?`${sourceName}|csv|${(m.headerRow||0)+index+2}|${code}|${description}`:""})
  });
  return items
+}
+function renderBudgetSheetPicker(){
+ const box=$("budgetImportSheets");if(!box)return;
+ box.hidden=!budgetImportWorkbook;
+ if(!budgetImportWorkbook){box.innerHTML="";return}
+ const sheets=budgetImportWorkbook.sheets,selected=sheets.filter(sheet=>sheet.selected).length;
+ box.innerHTML=`<strong>Hárky rozpočtu · vybraných ${selected} z ${sheets.filter(sheet=>sheet.eligible).length}</strong><small>Rekapitulácia sa neimportuje ako položky. Vyber objekty a časti, ktoré patria tejto firme. „Mapovať“ otvorí stĺpce konkrétneho hárku.</small><div class="budget-sheet-list">${sheets.map((sheet,index)=>`<div class="budget-sheet-entry ${sheet.eligible?"":"budget-sheet-ineligible"}"><label><input type="checkbox" data-budget-sheet="${index}" ${sheet.selected?"checked":""} ${sheet.eligible?"":"disabled"}><span>${esc(sheet.path.join(" › ")||sheet.name)}</span></label>${sheet.eligible?`<button type="button" data-budget-active-sheet="${index}" class="${index===budgetImportActiveSheet?"active":""}">Mapovať</button>`:`<small>Bez položiek</small>`}</div>`).join("")}</div>`;
+ box.onchange=event=>{
+  const index=Number(event.target.dataset.budgetSheet),sheet=sheets[index];
+  if(!sheet)return;
+  sheet.selected=event.target.checked;
+  if(!sheets[budgetImportActiveSheet]?.selected){budgetImportActiveSheet=sheets.findIndex(row=>row.selected);if(budgetImportActiveSheet>=0)activateBudgetImportSheet(budgetImportActiveSheet)}
+  renderBudgetSheetPicker();refreshBudgetImportFromMapping(true)
+ };
+ box.onclick=event=>{
+  const button=event.target.closest("[data-budget-active-sheet]");
+  if(!button)return;
+  activateBudgetImportSheet(Number(button.dataset.budgetActiveSheet));renderBudgetSheetPicker();refreshBudgetImportFromMapping(true)
+ }
+}
+function activateBudgetImportSheet(index){
+ const sheet=budgetImportWorkbook?.sheets[index];if(!sheet)return;
+ budgetImportActiveSheet=index;budgetImportRowsRaw=sheet.rows;budgetImportMapping=sheet.mapping;
+ applyBudgetMappingToControls(budgetImportMapping);renderBudgetRawPreview()
 }
 function updateBudgetImportButtonsAndStatus(message){
  const ok=budgetImportItems.length>0&&budgetImportMapping.columns?.description!==undefined;
@@ -6545,19 +6570,27 @@ function renderBudgetRawPreview(){
  box.innerHTML=`<table><thead>${head}</thead><tbody>${body}</tbody></table>`
 }
 function refreshBudgetImportFromMapping(showStatus=false){
- budgetImportMapping=budgetMappingFromControls();
- budgetImportItems=parseBudgetItemsFromMapping(budgetImportRowsRaw,budgetImportMapping);
+ if(budgetImportWorkbook){
+  const active=budgetImportWorkbook.sheets[budgetImportActiveSheet];
+  if(active){budgetImportMapping=budgetMappingFromControls();active.mapping=budgetImportMapping}
+  budgetImportItems=BetpresBudgetWorkbook.selectedItems(budgetImportWorkbook)
+ }else{
+  budgetImportMapping=budgetMappingFromControls();
+  budgetImportItems=parseBudgetItemsFromMapping(budgetImportRowsRaw,budgetImportMapping)
+ }
  renderBudgetImportPreview();
  updateBudgetImportButtonsAndStatus();
  if(showStatus&&$("budgetImportStatus")){
   const hasDescription=budgetImportMapping.columns.description!==undefined;
   $("budgetImportStatus").className=(budgetImportItems.length&&hasDescription)?"import-status success":(hasDescription?"import-status warning":"import-status error");
-  $("budgetImportStatus").textContent=(budgetImportItems.length&&hasDescription)?`Namapovaných ${budgetImportItems.length} položiek. Skontroluj náhľad a importuj.`:(hasDescription?"Mapovanie zatiaľ nenašlo položky. Skontroluj riadok hlavičky alebo stĺpec Popis položky.":"Vyber stĺpec Popis položky – bez neho sa rozpočet nedá spoľahlivo importovať.")
+  const stats=budgetImportWorkbook?BetpresBudgetWorkbook.summary(budgetImportItems):null;
+  const check=budgetImportWorkbook?BetpresBudgetWorkbook.comparison(budgetImportWorkbook,budgetImportItems):null;
+  $("budgetImportStatus").textContent=(budgetImportItems.length&&hasDescription)?(stats?`Pripravených ${stats.positions} položiek a ${stats.sections} oddielov z ${budgetImportWorkbook.sheets.filter(sheet=>sheet.selected).length} hárkov. ${check?`Rekapitulácia: ${eur.format(check.expected)}; súčet položiek: ${eur.format(check.actual)}; rozdiel: ${eur.format(check.difference)}. `:""}Skontroluj náhľad a ulož.`:`Namapovaných ${budgetImportItems.length} položiek. Skontroluj náhľad a importuj.`):(hasDescription?"Mapovanie zatiaľ nenašlo položky. Skontroluj riadok hlavičky alebo stĺpec Popis položky.":"Vyber stĺpec Popis položky – bez neho sa rozpočet nedá spoľahlivo importovať.")
  }
 }
 function attachBudgetMappingEvents(){
  const header=$("budgetImportHeaderRow");
- if(header)header.onchange=()=>{budgetImportMapping=inferBudgetMapping(budgetImportRowsRaw,Math.max(0,Number.parseInt(header.value,10)-1));applyBudgetMappingToControls(budgetImportMapping);renderBudgetRawPreview();refreshBudgetImportFromMapping(true)};
+ if(header)header.onchange=()=>{budgetImportMapping=inferBudgetMapping(budgetImportRowsRaw,Math.max(0,Number.parseInt(header.value,10)-1));if(budgetImportWorkbook?.sheets[budgetImportActiveSheet])budgetImportWorkbook.sheets[budgetImportActiveSheet].mapping=budgetImportMapping;applyBudgetMappingToControls(budgetImportMapping);renderBudgetRawPreview();refreshBudgetImportFromMapping(true)};
  Object.keys(budgetFieldLabels()).forEach(field=>{
   const id=`budgetMap${field.charAt(0).toUpperCase()}${field.slice(1)}`,
         sel=$(id);
@@ -6568,19 +6601,20 @@ function renderBudgetImportPreview(){
  const table=$("budgetImportPreview"),summary=$("budgetImportSummary");
  if(!table||!summary)return;
  const label=workBudgetDocLabel($("budgetImportDocType")?.value,$("budgetImportDocNumber")?.value);
- const total=budgetImportItems.reduce((s,x)=>s+(parseWorkNumber(x.contractTotal)||workRound(parseWorkNumber(x.contractQty)*parseWorkNumber(x.unitPrice),2)),0);
+ const total=budgetImportItems.filter(x=>String(x.type||"").toUpperCase()!=="D").reduce((s,x)=>s+(String(x.contractTotal??"").trim()!==""?parseWorkNumber(x.contractTotal):workRound(parseWorkNumber(x.contractQty)*parseWorkNumber(x.unitPrice),2)),0);
  const mapped=budgetImportRowsRaw.length?` · hlavička riadok ${(budgetImportMapping.headerRow||0)+1}`:"";
- summary.innerHTML=`<div><span>Položky</span><strong>${budgetImportItems.length}</strong></div><div><span>Cena úvodného súpisu bez DPH</span><strong>${eur.format(total)}</strong></div><div><span>Doklad</span><strong>${esc(label)}${esc(mapped)}</strong></div>`;
+ const positionCount=budgetImportItems.filter(x=>String(x.type||"").toUpperCase()!=="D").length;
+ summary.innerHTML=`<div><span>Položky / oddiely</span><strong>${positionCount} / ${budgetImportItems.length-positionCount}</strong></div><div><span>Cena úvodného súpisu bez DPH</span><strong>${eur.format(total)}</strong></div><div><span>Doklad</span><strong>${esc(label)}${esc(mapped)}</strong></div>`;
  if(!budgetImportItems.length){table.innerHTML=`<tbody><tr><td style="padding:26px;text-align:center;color:#789">Bez načítaných položiek. Načítaj Excel a skontroluj mapovanie stĺpcov.</td></tr></tbody>`;return}
  const rows=budgetImportItems.slice(0,35);
- table.innerHTML=`<thead><tr><th>P. č.</th><th>Typ</th><th>Kód</th><th>Popis</th><th>MJ</th><th>Množstvo</th><th>J. cena</th><th>Cena celkom</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.pc)}</td><td>${esc(r.type)}</td><td>${esc(r.code)}</td><td class="desc">${esc(r.description)}</td><td>${esc(r.unit)}</td><td>${esc(r.contractQty)}</td><td>${esc(r.unitPrice)}</td><td>${esc(r.contractTotal)}</td></tr>`).join("")}${budgetImportItems.length>rows.length?`<tr><td colspan="8" style="text-align:center;color:#789;padding:10px">Náhľad zobrazuje prvých ${rows.length} z ${budgetImportItems.length} položiek.</td></tr>`:""}</tbody>`
+ table.innerHTML=`<thead><tr><th>P. č.</th><th>Typ</th><th>Kód</th><th>Popis</th><th>MJ</th><th>Množstvo</th><th>J. cena</th><th>Cena celkom</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.type==="D"?"budget-preview-section":""}" data-section-level="${Number(r.sectionLevel)||0}"><td>${esc(r.pc)}</td><td>${esc(r.type)}</td><td>${esc(r.code)}</td><td class="desc">${esc(r.description)}</td><td>${esc(r.unit)}</td><td>${esc(r.contractQty)}</td><td>${esc(r.unitPrice)}</td><td>${esc(r.contractTotal)}</td></tr>`).join("")}${budgetImportItems.length>rows.length?`<tr><td colspan="8" style="text-align:center;color:#789;padding:10px">Náhľad zobrazuje prvých ${rows.length} z ${budgetImportItems.length} riadkov.</td></tr>`:""}</tbody>`
 }
 function openBudgetImportModal(){
  prepareWorkStatements();
  $("budgetImportCompany").innerHTML=optionList(workStatementCompanies(),selectedWorkCompanyId,x=>x.name,"Vyber firmu");
  $("budgetImportCompany").value=selectedWorkCompanyId||"";
  $("budgetImportDocType").value="ZoD";$("budgetImportDocNumber").value="";$("budgetImportTitle").value="Úvodný súpis – ZoD";
- $("budgetImportFile").value="";budgetImportRowsRaw=[];budgetImportItems=[];budgetImportMapping={headerRow:0,columns:{}};
+ $("budgetImportFile").value="";budgetImportRowsRaw=[];budgetImportItems=[];budgetImportMapping={headerRow:0,columns:{}};budgetImportWorkbook=null;budgetImportActiveSheet=-1;renderBudgetSheetPicker();
  if($("budgetImportPaste"))$("budgetImportPaste").value="";
  if($("budgetImportAddToStatement"))$("budgetImportAddToStatement").checked=true;
  if($("budgetImportMappingWrap"))$("budgetImportMappingWrap").classList.add("hidden");
@@ -6594,27 +6628,42 @@ async function readBudgetImportFile(){
  if(!file&&!pasted){status.className="import-status error";status.textContent="Vyber Excel/CSV alebo vlož skopírované riadky z Excelu.";return}
  try{
   status.className="import-status";status.textContent="Načítavam úvodný súpis…";
-  budgetImportRowsRaw=pasted?parseWorkRows(pasted):(file.name.toLowerCase().endsWith(".csv")?parseCsv(await file.text()):await parseXlsx(file));
-  const headerIndex=detectBudgetHeaderRow(budgetImportRowsRaw);
-  budgetImportMapping=inferBudgetMapping(budgetImportRowsRaw,headerIndex);
-  applyBudgetMappingToControls(budgetImportMapping);
+  if(file&&!pasted&&file.name.toLowerCase().endsWith(".xlsx")){
+   budgetImportWorkbook=await BetpresBudgetWorkbook.read(file);
+   budgetImportActiveSheet=budgetImportWorkbook.sheets.findIndex(sheet=>sheet.selected);
+   activateBudgetImportSheet(budgetImportActiveSheet);
+   renderBudgetSheetPicker()
+  }else{
+   budgetImportWorkbook=null;budgetImportActiveSheet=-1;renderBudgetSheetPicker();
+   budgetImportRowsRaw=pasted?parseWorkRows(pasted):await BetpresBudgetWorkbook.readCsv(file);
+   const headerIndex=detectBudgetHeaderRow(budgetImportRowsRaw);
+   budgetImportMapping=inferBudgetMapping(budgetImportRowsRaw,headerIndex);
+   applyBudgetMappingToControls(budgetImportMapping)
+  }
   attachBudgetMappingEvents();
   if($("budgetImportMappingWrap"))$("budgetImportMappingWrap").classList.remove("hidden");
   renderBudgetRawPreview();
-  budgetImportItems=parseBudgetItemsFromMapping(budgetImportRowsRaw,budgetImportMapping);
+  budgetImportItems=budgetImportWorkbook?BetpresBudgetWorkbook.selectedItems(budgetImportWorkbook):parseBudgetItemsFromMapping(budgetImportRowsRaw,budgetImportMapping);
   renderBudgetImportPreview();
   updateBudgetImportButtonsAndStatus();
   const hasDescription=budgetImportMapping.columns.description!==undefined;
   status.className=(budgetImportItems.length&&hasDescription)?"import-status success":(hasDescription?"import-status warning":"import-status error");
-  status.textContent=(budgetImportItems.length&&hasDescription)?`Načítaných ${budgetImportItems.length} položiek. Skontroluj mapovanie stĺpcov a ulož úvodný súpis firmy.`:(hasDescription?"Údaje sa načítali, ale položky sa nenašli. Skontroluj mapovanie stĺpcov.":"Údaje sa načítali, ale neviem nájsť stĺpec Popis položky. Vyber ho ručne v mapovaní.")
- }catch(err){budgetImportRowsRaw=[];budgetImportItems=[];budgetImportMapping={headerRow:0,columns:{}};if($("budgetImportMappingWrap"))$("budgetImportMappingWrap").classList.add("hidden");renderBudgetImportPreview();$("executeBudgetImport").disabled=true;$("executeBudgetImportBottom").disabled=true;status.className="import-status error";status.textContent=`Súbor sa nepodarilo načítať: ${err.message}`}
+  const stats=budgetImportWorkbook?BetpresBudgetWorkbook.summary(budgetImportItems):null;
+  const check=budgetImportWorkbook?BetpresBudgetWorkbook.comparison(budgetImportWorkbook,budgetImportItems):null;
+  status.textContent=(budgetImportItems.length&&hasDescription)?(stats?`Načítaných ${stats.positions} položiek a ${stats.sections} oddielov z ${budgetImportWorkbook.sheets.filter(sheet=>sheet.selected).length} hárkov. ${check?`Rekapitulácia: ${eur.format(check.expected)}; súčet položiek: ${eur.format(check.actual)}; rozdiel: ${eur.format(check.difference)}. `:""}Skontroluj náhľad a ulož.`:`Načítaných ${budgetImportItems.length} položiek. Skontroluj mapovanie stĺpcov a ulož úvodný súpis firmy.`):(hasDescription?"Údaje sa načítali, ale položky sa nenašli. Skontroluj mapovanie stĺpcov.":"Údaje sa načítali, ale neviem nájsť stĺpec Popis položky. Vyber ho ručne v mapovaní.")
+ }catch(err){budgetImportWorkbook=null;budgetImportActiveSheet=-1;renderBudgetSheetPicker();budgetImportRowsRaw=[];budgetImportItems=[];budgetImportMapping={headerRow:0,columns:{}};if($("budgetImportMappingWrap"))$("budgetImportMappingWrap").classList.add("hidden");renderBudgetImportPreview();$("executeBudgetImport").disabled=true;$("executeBudgetImportBottom").disabled=true;status.className="import-status error";status.textContent=`Súbor sa nepodarilo načítať: ${err.message}`}
 }
 function executeBudgetImport(){
  if(!budgetImportItems.length)return;
  if(budgetImportMapping.columns?.description===undefined){alert("Vyber stĺpec Popis položky v mapovaní. Bez neho sa rozpočet nedá bezpečne importovať.");return}
+ const numberPattern=/^-?\d+(?:[.,]\d+)?$/;
+ const invalid=budgetImportItems.find(item=>item.type!=="D"&&[item.contractQty,item.unitPrice,item.contractTotal].some(value=>String(value??"").trim()!==""&&!numberPattern.test(String(value).replace(/[\s\u00a0\u202f]/g,""))));
+ if(invalid){alert(`V položke ${invalid.code||invalid.description} sa nepodarilo rozpoznať množstvo alebo cenu. Skontroluj mapovanie stĺpcov.`);return}
  const companyId=$("budgetImportCompany").value||selectedWorkCompanyId;
  if(!companyId){alert("Vyber firmu/subdodávku.");return}
  const docType=$("budgetImportDocType").value||"ZoD",docNumber=$("budgetImportDocNumber").value.trim(),label=workBudgetDocLabel(docType,docNumber),title=$("budgetImportTitle").value.trim()||label,file=$("budgetImportFile").files[0];
+ const comparison=budgetImportWorkbook?BetpresBudgetWorkbook.comparison(budgetImportWorkbook,budgetImportItems):null;
+ if(comparison&&Math.abs(comparison.difference)>0.05&&!confirm(`Súčet položiek sa od rekapitulácie líši o ${eur.format(comparison.difference)}. Skontroloval si hárky a mapovanie. Pokračovať v importe?`))return;
  ensureWorkBudgetState();
  const existing=state.workBudgets.find(b=>b.projectId===state.selectedProjectId&&b.companyId===companyId&&String(b.label||"").toLowerCase()===label.toLowerCase());
  if(existing&&!confirm(`Úvodný súpis ${label} pre túto firmu už existuje. Nahradiť ho novými položkami?`))return;
@@ -6642,7 +6691,7 @@ function loadSelectedBudgetToStatement(){
  const statement=getWorkStatement(true),added=addBudgetItemsToStatement(statement,budget,{replace:false});
  save(`Do súpisu bolo pridaných ${added} položiek z ${budget.label}.`)
 }
-let budgetImportRowsRaw=[];let budgetImportItems=[];let budgetImportMapping={headerRow:0,columns:{}};
+let budgetImportRowsRaw=[];let budgetImportItems=[];let budgetImportMapping={headerRow:0,columns:{}};let budgetImportWorkbook=null;let budgetImportActiveSheet=-1;
 function isWorkFormula(value){return String(value??"").trim().startsWith("=")}
 function normalizeWorkFormulaExpression(value){
  let expr=String(value??"").trim();
@@ -6770,9 +6819,14 @@ function workSectionItems(statement,sectionItem){
  const items=(statement.items||[]).filter(item=>!isWorkDocSectionItem(item)),start=items.findIndex(item=>item===sectionItem||item.id===sectionItem.id);
  if(start<0)return[];
  const sourceId=workItemSourceId(sectionItem),children=[];
+ const sectionLevel=Number.isInteger(Number(sectionItem.sectionLevel))&&sectionItem.sectionLevel!==undefined?Number(sectionItem.sectionLevel):null;
  for(let index=start+1;index<items.length;index++){
   const candidate=items[index];
-  if(String(candidate.type||"").toUpperCase()==="D")break;
+  if(String(candidate.type||"").toUpperCase()==="D"){
+   const nextLevel=candidate.sectionLevel===undefined?null:Number(candidate.sectionLevel);
+   if(sectionLevel===null||nextLevel===null||nextLevel<=sectionLevel)break;
+   continue
+  }
   if(sourceId&&workItemSourceId(candidate)!==sourceId)break;
   children.push(candidate)
  }
@@ -6949,7 +7003,7 @@ function renderWorkStatements(){
   const c=workItemCalc(statement,item),section=c.section,selected=selectedWorkItemIds.has(item.id),needsAttention=workItemNeedsAttention(statement,item);
   const docLabel=workItemSourceLabel(item)||"ZoD",docClass=workBudgetDocClass(docLabel);
    if(orderMode)return `<tr class="${section?"work-section-row work-section-subtotal":""} ${c.over?"work-over":""} ${needsAttention?"work-needs-attention":""} ${selected?"work-row-selected":""}" data-work-row="${item.id}"><td><input class="work-row-select" type="checkbox" value="${item.id}" ${selected?"checked":""}></td>${workEditCell(item,"pc")}${workEditCell(item,"description")}${workEditCell(item,"unit")}${section?workCalcCell(0,"numeric","qty",true):workEditCell(item,"contractQty","numeric")}${section?workCalcCell(0,"numeric","money",true):workEditCell(item,"unitPrice","numeric")}${section?workCalcCell(0,"numeric current-col","qty",true):isMeasuredWorkOrderItem(item)?workEditCell(item,"currentQty","numeric current-col"):workCalcCell(c.currentQty,"numeric current-col","qty")}${workCalcCell(c.currentPrice,"current-col order-total-col","money",section&&!c.sectionCount)}${workCalcCell(c.totalQty,"total-col","qty",section)}<td class="work-calculated work-readonly remain-col">${section||!workOrderHasLimit(item)?"—":workQty(c.remainingQty)}</td></tr>`;
-  if(section)return `<tr class="work-section-row work-section-subtotal ${docClass?"work-doc-addendum":"work-doc-zod"} ${selected?"work-row-selected":""}" data-work-row="${item.id}">
+  if(section)return `<tr class="work-section-row work-section-subtotal ${docClass?"work-doc-addendum":"work-doc-zod"} ${selected?"work-row-selected":""}" data-work-row="${item.id}" data-section-level="${Math.min(5,Number(item.sectionLevel)||0)}">
    <td><input class="work-row-select" type="checkbox" value="${item.id}" ${selected?"checked":""}></td>
    ${workEditCell(item,"pc")}${workEditCell(item,"type")}${workEditCell(item,"code")}${workEditCell(item,"description")}${workEditCell(item,"unit")}
    ${workCalcCell(0,"numeric","qty",true)}${workCalcCell(0,"numeric","money",true)}${workCalcCell(c.contractTotal,"work-section-total","money",!c.sectionCount)}

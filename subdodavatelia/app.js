@@ -1,6 +1,6 @@
 (function(){
  "use strict";
- const VERSION="1.0.8";
+ const VERSION="1.0.9";
  const CONNECTION_KEY="betpres-subcontract-connection-v1";
  const SESSION_KEY="betpres-subcontract-session-v1";
  const PREFERRED_SCOPE_KEY="betpres-subcontract-preferred-scope-v1";
@@ -407,7 +407,7 @@
   $("approvedMonthSelect").value=approved.some(row=>row.period===state.month)||historical.includes(state.month)?state.month:""
  }
  function renderStatement(){
-  const status=state.statement?.status||"draft",historicalMonth=state.ownerHistory.some(row=>row.period===state.month)&&(!state.statement||state.statementRows.every(row=>Number(row.quantity||0)===0)),locked=statementLocked()||historicalMonth,hasItems=state.items.length>0;
+  const status=state.statement?.status||"draft",historicalMonth=state.ownerHistory.some(row=>row.period===state.month)&&(!state.statement||state.statementRows.every(row=>Number(row.quantity||0)===0)),locked=statementLocked()||historicalMonth,hasItems=state.items.some(item=>item.item_type!=="D");
   $("statementCurrentPeriodHead").textContent=`Aktuálne obdobie (${monthLabel(state.month)})`;
   $("statementStatus").textContent=status==="closed"?"Odsúhlasený":status==="submitted"?"Odoslaný na schválenie":locked?"Starší súpis BETPRES":"Rozpracovaný";
   $("statementStatus").classList.toggle("locked",status==="closed");$("statementStatus").classList.toggle("submitted",status==="submitted");
@@ -417,6 +417,7 @@
   renderStatementHistory();
   const rowsByItem=new Map(state.statementRows.map(row=>[row.work_item_id,row])),historyByItem=new Map(state.ownerHistory.filter(row=>row.period===state.month).map(row=>[row.work_item_id,row]));
   $("statementRows").innerHTML=state.items.map((item,index)=>{
+   if(item.item_type==="D")return `<tr class="statement-section" data-work-section="${escapeHtml(item.id)}"><td colspan="16"><span>${escapeHtml(item.code||"")}</span><strong>${escapeHtml(item.description||"Oddiel")}</strong></td></tr>`;
    const savedRow=rowsByItem.get(item.id),historical=historicalMonth?historyByItem.get(item.id):null,original=Number(historical?.quantity??savedRow?.quantity??0),reviewed=savedRow?.reviewed_quantity,changed=!historical&&reviewed!==null&&reviewed!==undefined&&Math.abs(Number(reviewed)-original)>.0005,qty=locked&&!historical&&reviewed!==null&&reviewed!==undefined?Number(reviewed):original,price=statementPrice(item,savedRow),unit=escapeHtml(item.unit||""),id=escapeHtml(item.id),contract=Number(savedRow?.contract_qty_snapshot??item.contract_qty)||0,beforePortal=itemBeforePortal(item);
    return `<tr class="statement-row ${changed?"is-revised":""}" data-work-item="${id}">
     <td data-label="P. č.">${escapeHtml(item.item_number||item.sort_order||index+1)}</td><td data-label="Typ">${escapeHtml(item.item_type||"K")}</td><td data-label="Kód položky" class="statement-code">${escapeHtml(item.code||"")}</td><td data-label="Popis položky" class="statement-description">${escapeHtml(item.description||"Položka")}</td><td data-label="MJ">${unit}</td>
@@ -431,16 +432,29 @@
   if(draft&&!locked&&fresh)applyStatementDraft(draft);
   $("statementDraftHint").textContent=draft?(locked?"Miestny neodoslaný návrh zostal v tomto zariadení. Súpis je už uzatvorený.":fresh?"Neodoslané množstvá z tohto zariadenia boli obnovené. Ulož súpis na server.":"Na serveri je novší súpis. Starší miestny návrh môžeš obnoviť ručne."):"";
   $("restoreStatementDraft").hidden=!draft||locked||fresh;
-  $("statementRows").querySelectorAll("[data-quantity-for]").forEach(input=>input.addEventListener("input",()=>{captureStatementDraft();recalculateStatement()}));
+  $("statementRows").querySelectorAll("[data-quantity-for]").forEach(input=>{
+   input.addEventListener("input",()=>{captureStatementDraft();recalculateStatement()});
+   input.addEventListener("keydown",event=>{
+    if(event.key!=="Enter")return;
+    event.preventDefault();
+    const fields=quantityInputs().filter(field=>!field.disabled),index=fields.indexOf(input),next=fields[index+(event.shiftKey?-1:1)];
+    if(next){next.focus();next.select()}
+   });
+   input.addEventListener("blur",()=>{
+    if(/^\d[\d\s\u00a0\u202f]*[.,]$/.test(input.value.trim())){input.value+= "0";captureStatementDraft()}
+    recalculateStatement()
+   })
+  });
   recalculateStatement();filterStatementRows()
  }
  function filterStatementRows(){
   const query=$("statementSearch").value.trim().toLocaleLowerCase("sk"),byId=new Map(state.items.map(item=>[item.id,item]));let visible=0;
+  for(const row of $("statementRows").querySelectorAll("[data-work-section]"))row.hidden=Boolean(query);
   for(const row of $("statementRows").querySelectorAll("[data-work-item]")){
    const item=byId.get(row.dataset.workItem),matches=!query||[item?.item_number,item?.code,item?.description].some(value=>String(value||"").toLocaleLowerCase("sk").includes(query));
    row.hidden=!matches;if(matches)visible++
   }
-  $("statementRowCount").textContent=`${visible} z ${state.items.length} položiek`
+  $("statementRowCount").textContent=`${visible} z ${state.items.filter(item=>item.item_type!=="D").length} položiek`
  }
  let statementCompact=true;
  function setStatementColumns(compact){
@@ -500,14 +514,16 @@
   const draft=readDraft("statement");$("statementDraftHint").textContent=draft?"Neodoslané množstvá sú uložené v tomto zariadení. Ulož súpis na server.":"";$("restoreStatementDraft").hidden=true
  }
  function recalculateStatement(){
-  let total=0,contractTotal=0,otherTotal=0,usedTotal=0,remainingTotal=0,invalidMessage="";
+  let total=0,contractTotal=0,otherTotal=0,usedTotal=0,remainingTotal=0,invalidMessage="",incomplete=false;
   const historicalMonth=state.ownerHistory.some(row=>row.period===state.month)&&(!state.statement||state.statementRows.every(row=>Number(row.quantity||0)===0));
   const mismatches=historyMismatchCount(),reconcile=$("statementReconcile");
   reconcile.hidden=state.ownerHistoryLoaded&&mismatches===0;
   reconcile.textContent=!state.ownerHistoryLoaded?"Staršie súpisy BETPRES sa nepodarilo overiť. Skús obnoviť stránku; kým nie je história overená, nový súpis neodosielaj.":mismatches?`Pri ${mismatches} položkách sa počiatočný stav portálu líši od pôvodných súpisov BETPRES. Hlavný zhotoviteľ musí znovu zverejniť položky pred ďalším zápisom.`:"";
   for(const input of quantityInputs()){
    const item=state.items.find(row=>row.id===input.dataset.quantityFor);if(!item)continue;
-   const saved=state.statementRows.find(row=>row.work_item_id===item.id),ownerCurrent=historicalMonth?state.ownerHistory.find(row=>row.period===state.month&&row.work_item_id===item.id):null,other=statementOther(item),quantity=input.disabled?Number(input.value):statementQuantity(input.value),price=statementPrice(item,saved),contract=Number(saved?.contract_qty_snapshot??item.contract_qty)||0,available=Math.max(0,Number(item.contract_qty||0)-statementReserved(item)),historicalExcess=other.quantity>contract+.0005,over=!input.disabled&&quantity!==null&&quantity>available+.0005,invalid=!input.disabled&&(quantity===null||over),amount=ownerCurrent?Number(ownerCurrent.amount||0):quantity===null?0:quantity*price,used=other.quantity+(quantity??0),remaining=Math.max(0,contract-used),contractAmount=contract*price,usedAmount=other.amount+amount,remainingAmount=Math.max(0,remaining*price);
+   const partial=!input.disabled&&document.activeElement===input&&/^\d[\d\s\u00a0\u202f]*[.,]$/.test(input.value.trim());
+   if(partial)incomplete=true;
+   const saved=state.statementRows.find(row=>row.work_item_id===item.id),ownerCurrent=historicalMonth?state.ownerHistory.find(row=>row.period===state.month&&row.work_item_id===item.id):null,other=statementOther(item),quantity=input.disabled?Number(input.value):statementQuantity(partial?input.value.trim().slice(0,-1):input.value),price=statementPrice(item,saved),contract=Number(saved?.contract_qty_snapshot??item.contract_qty)||0,available=Math.max(0,Number(item.contract_qty||0)-statementReserved(item)),historicalExcess=other.quantity>contract+.0005,over=!input.disabled&&!partial&&quantity!==null&&quantity>available+.0005,invalid=!input.disabled&&!partial&&(quantity===null||over),amount=ownerCurrent?Number(ownerCurrent.amount||0):quantity===null?0:quantity*price,used=other.quantity+(quantity??0),remaining=Math.max(0,contract-used),contractAmount=contract*price,usedAmount=other.amount+amount,remainingAmount=Math.max(0,remaining*price);
    const row=input.closest(".statement-row"),find=selector=>row.querySelector(selector),unit=item.unit||"";
    find("[data-amount-for]").textContent=quantity===null?"—":currency.format(amount);
    find("[data-previous-qty]").textContent=quantity===null?"—":valueText(other.quantity);
@@ -528,8 +544,8 @@
   $("statementUsedTotal").textContent=currency.format(usedTotal);
   $("statementRemainingTotal").textContent=currency.format(remainingTotal);
   $("statementValidation").textContent=invalidMessage;$("statementValidation").hidden=!invalidMessage;
-  $("saveStatementButton").disabled=statementLocked()||!state.ownerHistoryLoaded||mismatches>0||Boolean(invalidMessage);
-  $("submitStatementButton").disabled=statementLocked()||!state.ownerHistoryLoaded||mismatches>0||Boolean(invalidMessage)
+  $("saveStatementButton").disabled=statementLocked()||!state.ownerHistoryLoaded||mismatches>0||Boolean(invalidMessage)||incomplete;
+  $("submitStatementButton").disabled=statementLocked()||!state.ownerHistoryLoaded||mismatches>0||Boolean(invalidMessage)||incomplete
  }
  async function persistStatement(){
   if(statementLocked())throw new Error("Tento súpis je už uzamknutý.");

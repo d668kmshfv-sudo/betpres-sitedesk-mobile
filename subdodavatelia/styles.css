@@ -247,6 +247,11 @@ label small{color:#71828e;font-size:11px;font-weight:500}
 .statement-table thead tr:first-child th:nth-child(10),.statement-table thead tr:first-child th:nth-child(11){color:#194d70}
 .statement-table thead tr:first-child th:nth-child(12),.statement-table thead tr:nth-child(2) th:nth-child(7),.statement-table thead tr:nth-child(2) th:nth-child(8){background:#fff3dd;color:#5b4a27}
 .statement-table .statement-row.is-revised td.current-col{background:#ffebe7}
+.statement-table .statement-section{background:#e5eff6;color:#153f5d}
+.statement-table .statement-section td{display:table-cell!important;position:static!important;height:35px;padding:8px 11px!important;border-bottom:1px solid #c9dce9;font-size:12px;line-height:1.3;text-align:left!important;box-shadow:none!important}
+.statement-table .statement-section span{margin-right:8px;color:#0b5b89;font-weight:800}
+.statement-table .statement-section strong{font-weight:770}
+.statement-table .statement-section td::before{display:none!important;content:none!important}
 .statement-table td.statement-current{min-width:120px;border-radius:0}
 .statement-table .statement-current input{width:90px;max-width:90px;height:34px;margin:0;padding:5px 7px;font-size:13px;text-align:right}
 .statement-table td.statement-remaining{background:#eef7f1;color:#135b3d;font-weight:730;border-radius:0}
@@ -281,6 +286,8 @@ label small{color:#71828e;font-size:11px;font-weight:500}
  .statement-table thead{display:none}
  .statement-table tbody{display:grid;gap:12px}
  .statement-table .statement-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0 10px;border:1px solid #d5e3ec;border-radius:13px;overflow:hidden;box-shadow:0 2px 8px rgba(24,58,81,.05)}
+ .statement-table .statement-section{display:block;margin:4px 10px -5px;border:1px solid #c9dce9;border-radius:9px;overflow:hidden}
+ .statement-table .statement-section td{display:block!important;height:auto;min-height:0;padding:9px 11px!important}
  .statement-table .statement-row td{grid-row:auto;grid-column:auto}
  .statement-table td:nth-child(4){position:static;box-shadow:none}
  .statement-table td,.statement-table td.num,.statement-table td.statement-current{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:none;height:auto;min-height:39px;padding:7px 10px;border:0;border-bottom:1px solid #e3ecf1;text-align:right;white-space:normal}

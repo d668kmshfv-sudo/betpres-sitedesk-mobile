@@ -24,6 +24,7 @@
 #subcontractAdmin button:disabled{opacity:.5;cursor:not-allowed}
 #subcontractAdmin button:active:not(:disabled){transform:scale(.98);transition:transform .12s ease-out}
 #subcontractAdmin .subcontract-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#subcontractAdmin .subcontract-statement-grid>.panel:not([hidden]){grid-column:1/-1}
 #subcontractAdmin .subcontract-admin-grid>.panel{min-width:0;padding:18px}
 #subcontractAdmin .panel-head{margin-bottom:12px}
 #subcontractAdmin .panel-head h2{font-size:17px}
@@ -93,6 +94,24 @@
 #diaryReviewAdmin .diary-review-reply small{color:#457865}
 #diaryReviewAdmin .subcontract-admin-status{margin-bottom:14px}
 #subcontractAdmin .subcontract-admin-statement-total{display:flex;justify-content:space-between;gap:12px;margin-top:8px;padding-top:10px;border-top:2px solid #b5c6d5;color:var(--sa-ink)}
+#subcontractAdmin .sa-review-summary{display:flex;flex-wrap:wrap;gap:8px 18px;margin:6px 0 11px;color:#496578;font-size:12px}
+#subcontractAdmin .sa-review-summary strong{margin-left:5px;color:#153f5d;font-variant-numeric:tabular-nums}
+#subcontractAdmin .sa-review-table-scroll{max-height:520px;overflow:auto;border:1px solid #d6e3ec;border-radius:9px;background:#fff}
+#subcontractAdmin .sa-review-table{width:100%;min-width:1320px;border-collapse:separate;border-spacing:0;font-size:11px;font-variant-numeric:tabular-nums}
+#subcontractAdmin .sa-review-table th{position:sticky;top:0;z-index:2;padding:9px 7px;border-right:1px solid #c5d8e6;border-bottom:1px solid #c5d8e6;background:#0e5c8d;color:#fff;text-align:left;white-space:nowrap}
+#subcontractAdmin .sa-review-table td{padding:8px 7px;border-right:1px solid #e4ecf1;border-bottom:1px solid #dce7ee;vertical-align:middle;line-height:1.3}
+#subcontractAdmin .sa-review-table td.num{text-align:right;white-space:nowrap}
+#subcontractAdmin .sa-review-table .sa-review-description{min-width:270px;max-width:380px;color:#153c57;font-weight:650;overflow-wrap:anywhere}
+#subcontractAdmin .sa-review-table .sa-review-row:nth-child(even){background:#f8fbfd}
+#subcontractAdmin .sa-review-table .sa-review-row.is-revised{background:#fff3ef}
+#subcontractAdmin .sa-review-table .sa-review-section{background:#e5eff6;color:#153f5d;font-weight:760}
+#subcontractAdmin .sa-review-table .sa-review-section td{padding:9px 11px}
+#subcontractAdmin .sa-review-table .sa-review-section b{margin-right:7px;color:#0b5b88}
+#subcontractAdmin .sa-review-table .sa-review-difference{background:#fff1e9;color:#a34320;font-weight:800}
+#subcontractAdmin .sa-review-table .sa-review-fields{display:grid;grid-template-columns:80px auto;gap:5px;min-width:178px}
+#subcontractAdmin .sa-review-table .sa-review-fields input{min-height:31px;padding:4px 6px;font-size:11px}
+#subcontractAdmin .sa-review-table .sa-review-fields input[data-sa-review-note]{grid-column:1/-1;max-width:none}
+#subcontractAdmin .sa-review-table .sa-review-fields button{min-height:31px;padding:4px 7px;font-size:10px}
 @media(max-width:1000px){#subcontractAdmin .subcontract-admin-grid{grid-template-columns:1fr}}
 @media(max-width:680px){#subcontractAdmin{padding:14px!important}#subcontractAdmin .subcontract-admin-title{align-items:flex-start}#subcontractAdmin .subcontract-admin-picker{display:grid;gap:10px}#subcontractAdmin .subcontract-admin-share{grid-template-columns:1fr}#subcontractAdmin .subcontract-admin-share button{justify-self:start}#subcontractAdmin .subcontract-admin-grid>.panel{padding:14px}}
 @media(prefers-reduced-motion:reduce){#subcontractAdmin button:active:not(:disabled){transform:none;transition:none}}

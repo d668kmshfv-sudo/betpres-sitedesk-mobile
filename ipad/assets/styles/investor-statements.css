@@ -41,6 +41,11 @@
 .investor-table .investor-remaining{background:#edf7f0;color:#1c684a;font-weight:760}
 .investor-table .investor-section{background:#edf2f6!important;font-weight:780}
 .investor-table .investor-section td{height:35px}
+.investor-table .investor-section[data-section-level="0"]{background:#dce8f1!important;color:#163f5d}
+.investor-table .investor-section[data-section-level="1"]{background:#e8f0f5!important}
+.investor-table .investor-section[data-section-level="2"] .investor-description{padding-left:17px}
+.investor-table .investor-section[data-section-level="3"] .investor-description{padding-left:30px}
+.investor-table .investor-section[data-section-level="4"] .investor-description,.investor-table .investor-section[data-section-level="5"] .investor-description{padding-left:42px}
 .investor-link-button{max-width:120px;padding:5px 8px;border:1px solid #c9dbe8;border-radius:7px;background:#fff;color:#175b80;font-size:10px;font-weight:740;white-space:nowrap}
 .investor-empty{padding:60px 20px;color:#667e8f;font-size:13px;text-align:center}
 .investor-empty[hidden]{display:none}
@@ -66,6 +71,32 @@
 .investor-import-preview>strong{display:block;padding:8px 10px;background:#f1f6f9;font-size:11px}
 .investor-import-preview>div{display:flex;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid #e4ecf1;font-size:11px}
 .investor-import-preview small{margin-left:auto;color:#627b8c;white-space:nowrap}
+.budget-sheet-picker{display:grid;gap:7px;min-width:0;margin:12px 20px 4px;padding:12px;border:1px solid #d6e2eb;border-radius:10px;background:#f8fbfd;color:#18384e;font-size:12px}
+.budget-sheet-picker[hidden]{display:none}
+.budget-sheet-picker>strong{font-size:13px}
+.budget-sheet-picker>small{color:#5d778a;line-height:1.35}
+.budget-sheet-list{max-height:172px;overflow:auto;border:1px solid #e0e9ef;border-radius:8px;background:#fff}
+.budget-sheet-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-bottom:1px solid #e8eef2}
+.budget-sheet-entry:last-child{border-bottom:0}
+.budget-sheet-entry label{display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:11px;font-weight:650;cursor:pointer}
+.budget-sheet-entry label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.budget-sheet-entry input{width:15px;height:15px;flex:none;accent-color:#086499}
+.budget-sheet-entry button{min-height:27px;padding:3px 8px;border:1px solid #cbdde8;border-radius:6px;background:#fff;color:#245a7c;font-size:10px;font-weight:750}
+.budget-sheet-entry button.active{background:#0b5d8e;color:#fff;border-color:#0b5d8e}
+.budget-sheet-ineligible{opacity:.55}
+.budget-sheet-ineligible small{white-space:nowrap}
+.investor-import-preview .budget-preview-section{background:#edf4f8;color:#194b69;font-weight:760}
+.investor-import-preview .budget-preview-section[data-section-level="0"]{background:#dcebf4}
+.investor-import-preview .budget-preview-section[data-section-level="1"]{padding-left:20px}
+.investor-import-preview .budget-preview-section[data-section-level="2"]{padding-left:30px}
+.investor-import-preview .budget-preview-section[data-section-level="3"]{padding-left:40px}
+.investor-import-preview .budget-preview-section[data-section-level="4"],.investor-import-preview .budget-preview-section[data-section-level="5"]{padding-left:50px}
+.investor-import-preview>div span{min-width:0;overflow-wrap:anywhere}
+.work-budget-preview-table .budget-preview-section{background:#e8f0f6;font-weight:750}
+#workStatementBody .work-section-row[data-section-level="0"]{background:#dce8f1!important}
+#workStatementBody .work-section-row[data-section-level="1"]{background:#e8f0f5!important}
+#workStatementBody .work-section-row[data-section-level="2"] td:nth-child(5){padding-left:16px}
+#workStatementBody .work-section-row[data-section-level="3"] td:nth-child(5){padding-left:28px}
 .investor-existing-link{display:flex;justify-content:space-between;gap:10px;margin:7px 20px;padding:8px 10px;border:1px solid #e0e9ef;border-radius:8px;font-size:11px}
 .investor-existing-link button{min-height:0;padding:0;border:0;background:transparent;color:#a83d35}
 .investor-transfer-dialog{width:min(740px,calc(100vw - 28px))}
