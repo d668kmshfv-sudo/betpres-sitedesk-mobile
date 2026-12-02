@@ -1,4 +1,4 @@
-const CACHE = "betpres-sitedesk-online-1.8.15";
+const CACHE = "betpres-sitedesk-online-1.8.16";
 const CACHE_PREFIX = "betpres-sitedesk-online-";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
@@ -7,7 +7,7 @@ const SHELL = [
   "assets/styles/subcontract-admin.css?v=5.8.15", "assets/styles/module-permissions-admin.css?v=5.8.15", "assets/styles/work-statement-visibility.css?v=5.8.15", "assets/styles/worker-roster.css?v=5.8.15", "assets/styles/investor-statements.css?v=5.8.15",
   "assets/images/app-icon.png", "assets/images/navigation-logo.png", "assets/images/document-logo.png", "assets/images/betpres-letterhead-2026.jpg", "assets/data/shmu-history.json?v=5.8.15",
   "assets/js/ipad-bridge.js?v=5.8.15", "assets/js/bootstrap/startup-guard.js?v=5.6.0",
-  "assets/js/features/subcontract-admin.js?v=5.8.15", "assets/js/features/budget-workbook-import.js?v=5.8.15", "assets/js/features/investor-statements.js?v=5.8.15", "assets/js/features/diary-review-admin.js?v=5.8.15", "assets/js/features/module-permissions-admin.js?v=5.8.15",
+  "assets/js/features/subcontract-admin.js?v=5.8.16", "assets/js/features/budget-workbook-import.js?v=5.8.15", "assets/js/features/investor-statements.js?v=5.8.15", "assets/js/features/diary-review-admin.js?v=5.8.15", "assets/js/features/module-permissions-admin.js?v=5.8.15",
   "assets/js/data/seed-data.js?v=5.1.0", "assets/js/data/material-passport-data.js?v=5.1.0",
   "assets/js/vendor/jszip.min.js", "assets/js/vendor/exceljs.min.js", "assets/js/vendor/pdfjs/pdf.mjs", "assets/js/vendor/pdfjs/pdf.worker.mjs", "assets/js/legacy/sitedesk-core.js?v=5.8.15",
   "assets/js/features/work-spreadsheet.js?v=5.1.0", "assets/js/features/work-statement-roundtrip.js?v=5.8.15",

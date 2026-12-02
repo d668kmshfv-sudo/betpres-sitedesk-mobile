@@ -12,7 +12,7 @@
  <link rel="icon" href="assets/app-icon.png">
  <link rel="apple-touch-icon" href="assets/app-icon.png">
  <link rel="stylesheet" href="styles.css?v=1.0.9">
- <script src="app.js?v=1.0.9" defer></script>
+ <script src="app.js?v=1.0.10" defer></script>
 </head>
 <body>
  <div id="gate" class="gate">
@@ -86,18 +86,18 @@
      <div id="statementLockMessage" class="notice warning" hidden></div>
      <div id="statementEmpty" class="empty-state" hidden><h2>Položky ešte nie sú pridelené</h2><p>Hlavný zhotoviteľ ti najprv nahrá položky súpisu. Potom tu budeš vypĺňať vykonané množstvá za jednotlivé mesiace.</p></div>
      <form id="statementForm" class="statement-form">
-      <p class="statement-help">Staršie mesiace sú iba na čítanie. V novom mesiaci vyplň množstvo v modrom stĺpci; po schválení zostane súpis uzamknutý.</p>
+      <p class="statement-help">Do modrého stĺpca zadaj skutočné množstvo za mesiac. Pri položke „Bez limitu“ je dohodnutá iba jednotková cena.</p>
       <p id="statementReconcile" class="statement-validation" role="status" hidden></p>
       <p id="statementValidation" class="statement-validation" role="alert" hidden></p>
       <div class="statement-toolbar"><label for="statementSearch">Hľadať kód alebo položku<input id="statementSearch" type="search" autocomplete="off" placeholder="Hľadať v súpise"></label><div class="statement-toolbar-actions"><span id="statementRowCount"></span><button type="button" class="secondary" id="toggleStatementColumns" title="Zobraziť alebo skryť doplnkové stĺpce">Rozšírené stĺpce</button></div></div>
       <div class="panel statement-panel"><div class="statement-table-scroll"><table class="statement-table statement-overview-mode" aria-label="Mesačný súpis prác"><thead><tr><th rowspan="2">P. č.</th><th rowspan="2">Typ</th><th rowspan="2">Kód položky</th><th rowspan="2">Popis položky</th><th rowspan="2">MJ</th><th rowspan="2">Zmluvné množstvo</th><th rowspan="2">J. cena [EUR]</th><th rowspan="2">Cena celkom [EUR]</th><th colspan="2" class="current-col" id="statementCurrentPeriodHead">Aktuálne obdobie</th><th colspan="1" id="statementPreviousHead">Prestavané minulé obdobia</th><th colspan="1" id="statementBuiltHead">Prestavané spolu</th><th colspan="2">Zostatok</th></tr><tr><th class="current-col">Množstvo</th><th class="current-col">Cena [EUR]</th><th>Množstvo</th><th>Cena [EUR]</th><th>Množstvo</th><th>Cena [EUR]</th><th>Množstvo</th><th>Cena [EUR]</th></tr></thead><tbody id="statementRows"></tbody></table></div><p id="statementDraftHint" class="draft-hint" role="status"></p><button type="button" class="secondary restore-draft" id="restoreStatementDraft" hidden>Obnoviť miestny návrh</button></div>
       <h2 class="statement-summary-heading">Rekapitulácia</h2>
       <div class="statement-overview" aria-label="Rekapitulácia súpisu prác">
-       <div><span>Zmluvná cena celkom</span><strong id="statementContractTotal">0,00 €</strong></div>
+       <div><span id="statementContractLabel">Zmluvná cena celkom</span><strong id="statementContractTotal">0,00 €</strong></div>
        <div><span>Prestavané do minulého obdobia</span><strong id="statementOtherTotal">0,00 €</strong></div>
-       <div class="statement-overview-current"><span>Na faktúru</span><strong id="statementTotal">0,00 €</strong></div>
+       <div class="statement-overview-current"><span>Na faktúru za mesiac</span><strong id="statementTotal">0,00 €</strong></div>
        <div><span>Prestavané spolu</span><strong id="statementUsedTotal">0,00 €</strong></div>
-       <div class="statement-overview-remaining"><span>Zostáva fakturovať</span><strong id="statementRemainingTotal">0,00 €</strong></div>
+       <div class="statement-overview-remaining"><span id="statementRemainingLabel">Zostáva fakturovať</span><strong id="statementRemainingTotal">0,00 €</strong></div>
       </div>
       <div class="statement-footer"><span>Súpis je v eurách bez DPH.</span><div id="statementActions" class="statement-actions"><button type="submit" class="primary" id="saveStatementButton">Uložiť súpis</button><button type="button" id="submitStatementButton" class="secondary">Odoslať na schválenie</button></div></div>
      </form>

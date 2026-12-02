@@ -73,24 +73,45 @@
   }
   return{opening_qty:Math.round(quantity*1000)/1000,opening_amount:Math.round(amount*100)/100,opening_before_period:cutoff}
  }
+ function sourceContractQuantity(item,docId,docLabel){
+  if(isWorkOrderDocument(docId,docLabel)&&!String(item.contractQty??"").trim()&&
+     String(item.unit??"").trim()&&String(item.unitPrice??"").trim())return null;
+  return workNumber(item.contractQty)
+ }
+ function sourcePosition(item,sourceId,index,sortOrder,contractQty,opening){
+  const section=String(item.type||"").toUpperCase()==="D";
+  return{source_item_id:sourceId,item_number:String(item.pc||(!section?index+1:"")),
+   item_type:section?"D":String(item.type||"K"),code:String(item.code||item.pc||""),
+   description:String(item.description||""),unit:section?"":String(item.unit||""),
+   contract_qty:section?0:contractQty,unit_price:section?0:workNumber(item.unitPrice),
+   ...opening,sort_order:sortOrder,is_active:true}
+ }
  function sourceItems(){
   const byId=new Map(),cutoff=openingCutoff();let sourceLabel="";
+  const emptyOpening={opening_qty:0,opening_amount:0,opening_before_period:cutoff};
+  const baseLabel=assignmentDocType(assignment(state.selectedProjectId,companyId))==="Obj"?"Objednávka":"ZoD";
   const latest=(state.workStatements||[]).filter(item=>item.projectId===state.selectedProjectId&&item.companyId===companyId).sort((a,b)=>String(b.period||"").localeCompare(String(a.period||"")))[0];
   if(latest){
    sourceLabel=`Tvoj súpis ${latest.period||""}`;
    for(const [index,item] of (latest.items||[]).entries()){
     if(isWorkDocSectionItem(item)||!String(item.description||"").trim())continue;
-    const section=String(item.type||"").toUpperCase()==="D";
     const sourceId=String(item.budgetItemId||item.id||`statement:${latest.id}:${index}`);
-    if(!byId.has(sourceId))byId.set(sourceId,{source_item_id:sourceId,item_number:String(item.pc||(!section?index+1:"")),item_type:String(item.type||"K"),code:String(item.code||item.pc||""),description:String(item.description||""),unit:section?"":String(item.unit||""),contract_qty:section?0:workNumber(item.contractQty),unit_price:section?0:workNumber(item.unitPrice),...(section?{opening_qty:0,opening_amount:0,opening_before_period:cutoff}:sourceOpening(item,cutoff)),sort_order:byId.size+1,is_active:true})
+    if(byId.has(sourceId))continue;
+    const rawLabel=workItemSourceLabel(item);
+    const label=!rawLabel||/^ZoD$/i.test(rawLabel)?baseLabel:rawLabel;
+    const quantity=sourceContractQuantity(item,workItemSourceId(item),label);
+    const opening=String(item.type||"").toUpperCase()==="D"?emptyOpening:sourceOpening(item,cutoff);
+    byId.set(sourceId,sourcePosition(item,sourceId,index,byId.size+1,quantity,opening))
    }
   }else for(const budget of (state.workBudgets||[]).filter(item=>item.projectId===state.selectedProjectId&&item.companyId===companyId)){
    sourceLabel="Úvodný súpis / rozpočet";
    for(const [index,item] of (budget.items||[]).entries()){
     if(!String(item.description||"").trim())continue;
-    const section=String(item.type||"").toUpperCase()==="D";
     const sourceId=String(item.id||`budget:${budget.id}:${index}`);
-    if(!byId.has(sourceId))byId.set(sourceId,{source_item_id:sourceId,item_number:String(item.pc||(!section?index+1:"")),item_type:String(item.type||"K"),code:String(item.code||item.pc||""),description:String(item.description||""),unit:section?"":String(item.unit||""),contract_qty:section?0:workNumber(item.contractQty),unit_price:section?0:workNumber(item.unitPrice),opening_qty:0,opening_amount:0,opening_before_period:cutoff,sort_order:byId.size+1,is_active:true})
+    if(byId.has(sourceId))continue;
+    const label=budget.label||(budget.docType?workBudgetDocLabel(budget.docType,budget.docNumber):baseLabel);
+    const quantity=sourceContractQuantity(item,budget.id,label);
+    byId.set(sourceId,sourcePosition(item,sourceId,index,byId.size+1,quantity,emptyOpening))
    }
   }
   return{items:[...byId.values()],sourceLabel};
@@ -103,7 +124,7 @@
   const source=sourceItems(),hasScope=Boolean(scope);
   const current=sourceIsCurrent(source.items);
   const opening=source.items.reduce((sum,item)=>sum+Number(item.opening_amount||0),0),positions=source.items.filter(item=>item.item_type!=="D").length,sections=source.items.length-positions;
-  const overdrawn=source.items.filter(item=>item.opening_qty>item.contract_qty+.0005).length;
+  const overdrawn=source.items.filter(item=>item.contract_qty!==null&&item.opening_qty>item.contract_qty+.0005).length;
   $("saBudgetSource").textContent=source.items.length?`${source.sourceLabel}: ${positions} položiek a ${sections} oddielov. Prestavané pred vstupom do portálu: ${money(opening)} bez DPH (pred ${openingCutoff()}). ${overdrawn?`${overdrawn} historických položiek už prekračuje zmluvné množstvo; ďalšie čerpanie bude zablokované. `:""}${hasScope?(current?"Položky, oddiely a staršie množstvá sú zhodné s tvojím súpisom.":"Zverejni položky a oddiely, aby mala firma rovnaký súpis aj správny zostatok."):"Najprv zriaď priestor firmy."}`:"Pre túto firmu ešte nie je pripravený rozpočet ani súpis. Najprv pridaj položky v časti Súpis prác.";
   $("saBudgetSource").dataset.tone=current&&!overdrawn?"success":"warning";
   $("saPublishBudget").disabled=!hasScope||!source.items.length;
@@ -114,7 +135,13 @@
   const active=publishedItems.filter(item=>item.is_active!==false);
   if(active.length!==items.length)return false;
   const existing=new Map(active.map(item=>[String(item.source_item_id),item]));
-  return items.every(item=>{const saved=existing.get(String(item.source_item_id));return saved&&["item_number","item_type","code","description","unit","opening_before_period"].every(key=>String(saved[key]||"")===String(item[key]||""))&&Number(saved.sort_order)===Number(item.sort_order)&&Math.abs(Number(saved.contract_qty)-Number(item.contract_qty))<.0001&&Math.abs(Number(saved.unit_price)-Number(item.unit_price))<.0001&&Math.abs(Number(saved.opening_qty||0)-Number(item.opening_qty||0))<.0001&&Math.abs(Number(saved.opening_amount||0)-Number(item.opening_amount||0))<.011})
+  return items.every(item=>{
+   const saved=existing.get(String(item.source_item_id));if(!saved)return false;
+   const quantityMatches=saved.contract_qty===null||item.contract_qty===null
+    ?saved.contract_qty===item.contract_qty
+    :Math.abs(Number(saved.contract_qty)-Number(item.contract_qty))<.0001;
+   return quantityMatches&&["item_number","item_type","code","description","unit","opening_before_period"].every(key=>String(saved[key]||"")===String(item[key]||""))&&Number(saved.sort_order)===Number(item.sort_order)&&Math.abs(Number(saved.unit_price)-Number(item.unit_price))<.0001&&Math.abs(Number(saved.opening_qty||0)-Number(item.opening_qty||0))<.0001&&Math.abs(Number(saved.opening_amount||0)-Number(item.opening_amount||0))<.011
+  })
  }
  function renderScope(){
   scope=scopes.find(item=>item.company_id===companyId)||null;
@@ -236,7 +263,7 @@
  function renderPublished(){
   const active=publishedItems.filter(item=>item.is_active!==false);
   const positions=active.filter(item=>item.item_type!=="D").length;
-  $("saPublished").innerHTML=active.length?`<div class="subcontract-admin-count">Zverejnených ${positions} položiek a ${active.length-positions} oddielov</div>${active.map(item=>`<div class="subcontract-admin-list-row ${item.item_type==="D"?"sa-published-section":""}"><strong>${escape(item.code||"")} ${escape(item.description||"")}</strong>${item.item_type==="D"?"":`<small>${escape(item.unit||"")} · ${money(item.unit_price)} bez DPH</small>`}</div>`).join("")}`:'<p class="subcontract-admin-empty">Firma zatiaľ nemá zverejnené položky súpisu.</p>';
+  $("saPublished").innerHTML=active.length?`<div class="subcontract-admin-count">Zverejnených ${positions} položiek a ${active.length-positions} oddielov</div>${active.map(item=>`<div class="subcontract-admin-list-row ${item.item_type==="D"?"sa-published-section":""}"><strong>${escape(item.code||"")} ${escape(item.description||"")}</strong>${item.item_type==="D"?"":`<small>${escape(item.unit||"")} · ${money(item.unit_price)} bez DPH${item.contract_qty===null?" · bez limitu":""}</small>`}</div>`).join("")}`:'<p class="subcontract-admin-empty">Firma zatiaľ nemá zverejnené položky súpisu.</p>';
   renderSource()
  }
  async function publishBudget(){
@@ -248,9 +275,9 @@
    const impossible=items.find(item=>item.opening_qty<-.0005||item.opening_amount<-.005);
    if(impossible)throw new Error(`Skontroluj minulé množstvá položky ${impossible.code||impossible.description}. Množstvo alebo suma je záporná.`);
    const opening=items.reduce((sum,item)=>sum+Number(item.opening_amount||0),0);
-   const overdrawn=items.filter(item=>item.opening_qty>item.contract_qty+.0005).length;
+   const overdrawn=items.filter(item=>item.contract_qty!==null&&item.opening_qty>item.contract_qty+.0005).length;
    const positions=items.filter(item=>item.item_type!=="D").length;
-   const confirmed=confirm(`Zverejniť ${positions} položiek a ${items.length-positions} oddielov firme ${currentCompany()?.name||""}?\n\nZo súpisov BETPRES sa prevezme ${money(opening)} prestavaných prác pred ${openingCutoff()}. Firma uvidí tento zostatok a nemôže pridať nad zmluvné množstvá.${overdrawn?`\n\n${overdrawn} historických položiek už prekračuje zmluvu. Staré množstvá sa zachovajú a ďalšie čerpanie týchto položiek sa zablokuje.`:""}\n\nSkontroluj sumu pred potvrdením.`);
+   const confirmed=confirm(`Zverejniť ${positions} položiek a ${items.length-positions} oddielov firme ${currentCompany()?.name||""}?\n\nZo súpisov BETPRES sa prevezme ${money(opening)} prestavaných prác pred ${openingCutoff()}. Zostatok sa zobrazí pri položkách s dohodnutým množstvom.${overdrawn?`\n\n${overdrawn} historických položiek už prekračuje zmluvu. Staré množstvá sa zachovajú a ďalšie čerpanie týchto položiek sa zablokuje.`:""}\n\nSkontroluj sumu pred potvrdením.`);
    if(!confirmed)return;
    const payload=items.map(item=>({...item,scope_id:scope.id}));
    const result=await cloudFetch("/rest/v1/subcontract_work_items?on_conflict=scope_id,source_item_id&select=*",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify(payload)});
@@ -476,7 +503,8 @@
   $("saStatementDetail").innerHTML=statement?`<div class="subcontract-admin-record-date">${escape(statement.period)} · ${escape(status)} · ${differences} rozdielov oproti môjmu súpisu</div><div class="sa-review-summary"><span>Môj súpis <strong>${money(ownerTotal)}</strong></span><span>Subdodávka žiada <strong>${money(requestedTotal)}</strong></span><span>Rozdiel <strong>${money(requestedTotal-ownerTotal)}</strong></span></div><div class="sa-review-table-scroll"><table class="sa-review-table"><thead><tr><th>P. č.</th><th>Typ</th><th>Kód</th><th>Popis položky</th><th>MJ</th><th>Zmluvné množstvo</th><th>J. cena</th><th>Cena celkom</th><th>Môj mesiac</th><th>Subdodávka žiada</th><th>Rozdiel</th><th>Schválené množstvo</th></tr></thead><tbody>${active.map(item=>{
    if(item.item_type==="D")return `<tr class="sa-review-section"><td colspan="12"><b>${escape(item.code||"")}</b> ${escape(item.description||"Oddiel")}</td></tr>`;
    const row=byWorkId.get(item.id),requested=Number(row?.quantity||0),approved=row?approvedQuantity(row):0,mine=workNumber(ownerItems.get(String(item.source_item_id))?.currentQty),delta=requested-mine,changed=row&&Math.abs(approved-requested)>.0005,price=Number(row?.unit_price_snapshot??item.unit_price)||0;
-   return `<tr class="sa-review-row ${changed?"is-revised":""}" data-sa-review-item="${escape(item.id)}"><td>${escape(item.item_number||"")}</td><td>${escape(item.item_type||"K")}</td><td>${escape(item.code||"")}</td><td class="sa-review-description">${escape(item.description||"")}</td><td>${escape(item.unit||"")}</td><td class="num">${escape(item.contract_qty??0)}</td><td class="num">${money(price)}</td><td class="num">${money(Number(item.contract_qty||0)*price)}</td><td class="num">${escape(mine)}</td><td class="num">${row?escape(requested):"—"}</td><td class="num ${Math.abs(delta)>.0005?"sa-review-difference":""}">${row?`${delta>0?"+":""}${escape(Math.round(delta*1000)/1000)}`:"—"}</td><td>${row&&status==="submitted"?`<span class="sa-review-fields"><input type="text" inputmode="decimal" data-sa-review-quantity="${escape(row.id)}" value="${escape(approved)}" aria-label="Schválené množstvo položky ${escape(item.description||"")}"><button type="button" class="ghost" data-sa-review-save="${escape(row.id)}">Uložiť</button><input type="text" maxlength="2000" data-sa-review-note="${escape(row.id)}" value="${escape(row.review_note||"")}" placeholder="Dôvod úpravy" aria-label="Dôvod úpravy"></span>`:row?`<strong>${escape(approved)} ${escape(item.unit||"")}</strong>`:"—"}</td></tr>`
+   const contract=status!=="draft"&&row?.contract_qty_snapshot!==undefined?row.contract_qty_snapshot:item.contract_qty;
+   return `<tr class="sa-review-row ${changed?"is-revised":""}" data-sa-review-item="${escape(item.id)}"><td>${escape(item.item_number||"")}</td><td>${escape(item.item_type||"K")}</td><td>${escape(item.code||"")}</td><td class="sa-review-description">${escape(item.description||"")}</td><td>${escape(item.unit||"")}</td><td class="num">${escape(contract===null?"Bez limitu":contract??0)}</td><td class="num">${money(price)}</td><td class="num">${contract===null?"—":money(Number(contract||0)*price)}</td><td class="num">${escape(mine)}</td><td class="num">${row?escape(requested):"—"}</td><td class="num ${Math.abs(delta)>.0005?"sa-review-difference":""}">${row?`${delta>0?"+":""}${escape(Math.round(delta*1000)/1000)}`:"—"}</td><td>${row&&status==="submitted"?`<span class="sa-review-fields"><input type="text" inputmode="decimal" data-sa-review-quantity="${escape(row.id)}" value="${escape(approved)}" aria-label="Schválené množstvo položky ${escape(item.description||"")}"><button type="button" class="ghost" data-sa-review-save="${escape(row.id)}">Uložiť</button><input type="text" maxlength="2000" data-sa-review-note="${escape(row.id)}" value="${escape(row.review_note||"")}" placeholder="Dôvod úpravy" aria-label="Dôvod úpravy"></span>`:row?`<strong>${escape(approved)} ${escape(item.unit||"")}</strong>`:"—"}</td></tr>`
   }).join("")}</tbody></table></div><div class="subcontract-admin-statement-total"><span>Schválená suma bez DPH</span><strong>${money(total)}</strong></div>`:'<p class="subcontract-admin-empty">Firma zatiaľ nemá súpis za tento mesiac.</p>';
   $("saCloseStatement").disabled=!statement||locked||status!=="submitted"||!sourceIsCurrent();
   $("saImportStatement").disabled=!statement||!locked
@@ -517,14 +545,22 @@
    let item=(target.items||[]).find(row=>String(row.budgetItemId||row.id)===key);
    if(!item)item=(target.items||[]).find(row=>String(row.code||row.pc||"")===String(source.code||"")&&String(row.description||"")===String(source.description||""));
    if(!item){
-    const docId=workDocumentId("ZoD");
-    item={...createBlankWorkItem("ZoD",docId),budgetItemId:key,code:source.code||"",description:source.description||"",unit:source.unit||"",contractQty:String(source.contract_qty??0),unitPrice:String(source.unit_price??0),currentQty:""};
+    const template=workStatementList(target.projectId,target.companyId).slice().reverse().flatMap(record=>record.items||[])
+     .find(row=>String(row.budgetItemId||row.id)===key);
+    const isOrder=source.contract_qty===null||assignmentDocType(assignment(target.projectId,target.companyId))==="Obj";
+    const label=workItemSourceLabel(template||{})||(isOrder?"Objednávka":"ZoD");
+    const docId=workItemSourceId(template||{})||workDocumentId(label);
+    item={...createBlankWorkItem(label,docId),budgetItemId:key,code:source.code||"",description:source.description||"",unit:source.unit||"",contractQty:String(source.contract_qty??""),unitPrice:String(source.unit_price??0),currentQty:""};
     target.items.push(item)
    }
    const current=String(item.currentQty??"").trim(),last=String(item.subcontractSyncedQuantity??"").trim();
    if(current!==""&&Math.abs(workNumber(current)-quantity)>.0005&&(last===""||Math.abs(workNumber(current)-workNumber(last))>.0005)){conflicts++;continue}
    const next=String(quantity).replace(".",",");
-   if(current!==next||item.subcontractSourceRowId!==submitted.id){item.currentQty=next;item.subcontractSourceRowId=submitted.id;item.subcontractSyncedQuantity=next;changed++}
+   const measureOrder=isWorkOrderItem(item)&&!isMeasuredWorkOrderItem(item)&&String(item.unitPrice??"").trim()!=="";
+   if(current!==next||item.subcontractSourceRowId!==submitted.id||measureOrder){
+    if(measureOrder)item.orderBillingMode="measured";
+    item.currentQty=next;item.subcontractSourceRowId=submitted.id;item.subcontractSyncedQuantity=next;changed++
+   }
   }
   if(changed){target.updatedAt=new Date().toISOString();target.status="draft";save(`Prenesených ${changed} množstiev zo schváleného súpisu ${statement.period}.`)}
   const message=`Prenesených ${changed} množstiev. ${conflicts?`${conflicts} ručne zadaných hodnôt ostalo v tvojom súpise bez zmeny. `:""}${missing?`${missing} položiek sa nenašlo v zverejnenom zozname.`:""}`;
