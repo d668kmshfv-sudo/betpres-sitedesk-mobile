@@ -4,6 +4,8 @@
   const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const packageNs = "http://schemas.openxmlformats.org/package/2006";
+  const drawingNamespaces = 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const pictureNs = "http://schemas.openxmlformats.org/drawingml/2006/picture";
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   const mm = value => Math.round(value * 1440 / 25.4);
@@ -37,7 +39,7 @@
   function table(widths, rows, { padding = [1.2, 1.65], border = 6 } = {}) {
     const grid = widths.map(width => `<w:gridCol w:w="${mm(width)}"/>`).join("");
     const borders = ["top", "left", "bottom", "right", "insideH", "insideV"]
-      .map(side => `<w:${side} w:val="single" w:sz="${border}" w:color="111111"/>`).join("");
+      .map(side => border ? `<w:${side} w:val="single" w:sz="${border}" w:color="111111"/>` : `<w:${side} w:val="nil"/>`).join("");
     const margins = ["top", "left", "bottom", "right"]
       .map((side, index) => `<w:${side} w:w="${mm(padding[index % 2])}" w:type="dxa"/>`).join("");
     const body = rows.map(({ cells, height, split = false, repeat = false }) => {
@@ -49,14 +51,15 @@
         const spanXml = span > 1 ? `<w:gridSpan w:val="${span}"/>` : "";
         const merge = cell.merge ? `<w:vMerge w:val="${cell.merge}"/>` : "";
         const shade = cell.shade ? `<w:shd w:val="clear" w:fill="${cell.shade}"/>` : "";
+        const inset = cell.inset ? `<w:tcMar><w:left w:w="${mm(cell.inset)}" w:type="dxa"/><w:right w:w="${mm(cell.inset)}" w:type="dxa"/></w:tcMar>` : "";
         const direction = cell.vertical ? '<w:textDirection w:val="btLr"/>' : "";
-        return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${spanXml}${merge}${shade}${direction}<w:vAlign w:val="${cell.top ? "top" : "center"}"/></w:tcPr>${cell.body || paragraph("")}</w:tc>`;
+        return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${spanXml}${merge}${shade}${inset}${direction}<w:vAlign w:val="${cell.top ? "top" : "center"}"/></w:tcPr>${cell.body || paragraph("")}</w:tc>`;
       }).join("");
       // Word adds cell margins to the requested row height.
       const minimum = height ? mm(Math.max(0, height - 2 * padding[0])) : 0;
       return `<w:tr><w:trPr>${split ? "" : "<w:cantSplit/>"}${minimum ? `<w:trHeight w:val="${minimum}" w:hRule="atLeast"/>` : ""}${repeat ? "<w:tblHeader/>" : ""}</w:trPr>${contents}</w:tr>`;
     }).join("");
-    return `<w:tbl><w:tblPr><w:tblW w:w="${mm(180)}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar>${margins}</w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${body}</w:tbl>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${widths.map(mm).reduce((sum, width) => sum + width, 0)}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar>${margins}</w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${body}</w:tbl>`;
   }
 
   function pageField(name, fallback) {
@@ -147,7 +150,7 @@
         gap(2.4) + titleBlock(documentsTitle) + documentList(documents);
     }
     const [penalties, remarks, signatureTitle, signatureTable, footer] = rest;
-    return gap(2, true) + heading + gap(4) + defectsBlock(firstBlock) +
+    return heading + gap(4) + defectsBlock(firstBlock) +
       gap(2.4) + htmlTable(penalties, [90, 90]) +
       gap(2.4) + htmlTable(remarks, [34, 146], { height: 11 }) +
       gap(2.2) + titleBlock(signatureTitle) + gap(1) + signatures(signatureTable) +
@@ -226,46 +229,74 @@
       }).join("");
   }
 
+  const headerHeight = 34, footerStart = 262, footerHeight = 30;
+  const middleStart = headerHeight - 1, middleHeight = footerStart + 1 - middleStart;
+
   async function loadLetterhead(source) {
     const response = await fetch(source);
     if (!response.ok) throw new Error("Nepodarilo sa načítať hlavičkový papier.");
     const data = await response.blob();
-    if (data.type === "image/png") return { name: "letterhead.png", data, type: data.type };
-    if (data.type === "image/jpeg") return { name: "letterhead.jpg", data, type: data.type };
     const url = URL.createObjectURL(data);
     try {
       const image = new Image();
       image.src = url;
       await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext("2d").drawImage(image, 0, 0);
-      const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-      if (!png) throw new Error("Nepodarilo sa spracovať hlavičkový papier.");
-      return { name: "letterhead.png", data: png, type: png.type };
+      async function crop(start, height) {
+        const canvas = document.createElement("canvas");
+        const scale = image.naturalHeight / 297;
+        canvas.width = image.naturalWidth;
+        canvas.height = Math.round(height * scale);
+        canvas.getContext("2d").drawImage(image, 0, start * scale, image.naturalWidth, height * scale, 0, 0, canvas.width, canvas.height);
+        const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+        if (!png) throw new Error("Nepodarilo sa spracovať hlavičkový papier.");
+        return png.arrayBuffer();
+      }
+      const [top, middle, bottom] = await Promise.all([
+        crop(0, headerHeight), crop(middleStart, middleHeight), crop(footerStart, footerHeight)
+      ]);
+      return { top, middle, bottom };
     } finally {
       URL.revokeObjectURL(url);
     }
   }
 
-  function letterheadHeader() {
-    const wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
-    const drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
-    const picture = "http://schemas.openxmlformats.org/drawingml/2006/picture";
-    const cx = 210 * 36000, cy = 297 * 36000;
-    return `${xml}<w:hdr xmlns:w="${word}" xmlns:r="${office}" xmlns:wp="${wp}" xmlns:a="${drawing}" xmlns:pic="${picture}">
-      <w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:drawing>
+  function picture(relationship, cx, cy) {
+    return `<a:graphic><a:graphicData uri="${pictureNs}"><pic:pic>
+      <pic:nvPicPr><pic:cNvPr id="0" name="Hlavičkový papier BETPRES"/><pic:cNvPicPr/></pic:nvPicPr>
+      <pic:blipFill><a:blip r:embed="${relationship}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+      <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+    </pic:pic></a:graphicData></a:graphic>`;
+  }
+
+  function inlineLetterhead(relationship, height, id, label, background = "") {
+    const cx = 210 * 36000, cy = height * 36000;
+    const mark = '<w:sz w:val="2"/><w:szCs w:val="2"/>';
+    return `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:rPr>${mark}</w:rPr></w:pPr>${background}<w:r><w:rPr>${mark}</w:rPr><w:drawing>
+      <wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="${label}"/>${picture(relationship, cx, cy)}</wp:inline>
+    </w:drawing></w:r></w:p>`;
+  }
+
+  function brandedPage(content, index) {
+    const pictureId = 1 + index * 3;
+    const top = inlineLetterhead("rIdLetterheadTop", headerHeight, pictureId, "Hlavička BETPRES", letterheadArtwork(pictureId + 1));
+    const bottom = inlineLetterhead("rIdLetterheadBottom", footerHeight, pictureId + 2, "Päta BETPRES");
+    const body = gap(index ? 4 : 2) + content + gap(0.35);
+    return table([210], [
+      { cells: [{ body: top }] },
+      { height: footerStart - headerHeight, split: true, cells: [{ top: true, body, inset: 14.9 }] },
+      { cells: [{ body: bottom }] }
+    ], { padding: [0, 0], border: 0 });
+  }
+
+  function letterheadArtwork(id) {
+    const cx = 210 * 36000, cy = middleHeight * 36000;
+    return `<w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:drawing>
       <wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="0" allowOverlap="1">
         <wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>
-        <wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/>
-        <wp:wrapNone/><wp:docPr id="1" name="Hlavičkový papier BETPRES"/><wp:cNvGraphicFramePr/>
-        <a:graphic><a:graphicData uri="${picture}"><pic:pic>
-          <pic:nvPicPr><pic:cNvPr id="0" name="Hlavičkový papier"/><pic:cNvPicPr/></pic:nvPicPr>
-          <pic:blipFill><a:blip r:embed="rIdImage"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
-          <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
-        </pic:pic></a:graphicData></a:graphic>
-      </wp:anchor></w:drawing></w:r></w:p></w:hdr>`;
+        <wp:positionV relativeFrom="page"><wp:posOffset>${middleStart * 36000}</wp:posOffset></wp:positionV><wp:extent cx="${cx}" cy="${cy}"/>
+        <wp:wrapNone/><wp:docPr id="${id}" name="Grafika na hlavičkovom papieri BETPRES"/><wp:cNvGraphicFramePr/>
+        ${picture("rIdLetterheadMiddle", cx, cy)}
+      </wp:anchor></w:drawing></w:r>`;
   }
 
   function relationships(id, type, target) {
@@ -277,22 +308,26 @@
     const letterhead = await loadLetterhead(template.querySelector(".ap-bg").getAttribute("src"));
     const pages = [...template.querySelectorAll(".ap-page")];
     const overflow = moveOverflow(pages);
-    const content = appendix ? appendixContent(pages, overflow) : pages.map(pageContent).join("");
+    const content = appendix ? brandedPage(appendixContent(pages, overflow), 0)
+      : pages.map((page, index) => brandedPage(pageContent(page, index), index)).join(gap(0.35, true));
     const zip = new JSZip();
     zip.file("[Content_Types].xml", `${xml}<Types xmlns="${packageNs}/content-types">
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-      <Default Extension="${letterhead.name.split(".").at(-1)}" ContentType="${letterhead.type}"/>
+      <Default Extension="png" ContentType="image/png"/>
       <Override PartName="/word/document.xml" ContentType="${docxType}.main+xml"/>
-      <Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>
     </Types>`);
     zip.file("_rels/.rels", relationships("rIdDoc", "officeDocument", "word/document.xml"));
-    zip.file("word/_rels/document.xml.rels", relationships("rIdHeader", "header", "header1.xml"));
-    zip.file("word/_rels/header1.xml.rels", relationships("rIdImage", "image", "media/" + letterhead.name));
-    zip.file("word/header1.xml", letterheadHeader());
-    zip.file("word/media/" + letterhead.name, await letterhead.data.arrayBuffer());
-    zip.file("word/document.xml", `${xml}<w:document xmlns:w="${word}" xmlns:r="${office}"><w:body>${content}
-      <w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:pgSz w:w="${mm(210)}" w:h="${mm(297)}"/>
-      <w:pgMar w:top="${mm(36)}" w:right="${mm(15)}" w:bottom="${mm(34)}" w:left="${mm(15)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>
+    zip.file("word/_rels/document.xml.rels", `${xml}<Relationships xmlns="${packageNs}/relationships">
+      <Relationship Id="rIdLetterheadTop" Type="${office}/image" Target="media/letterhead-top.png"/>
+      <Relationship Id="rIdLetterheadMiddle" Type="${office}/image" Target="media/letterhead-middle.png"/>
+      <Relationship Id="rIdLetterheadBottom" Type="${office}/image" Target="media/letterhead-bottom.png"/>
+    </Relationships>`);
+    zip.file("word/media/letterhead-middle.png", letterhead.middle);
+    zip.file("word/media/letterhead-top.png", letterhead.top);
+    zip.file("word/media/letterhead-bottom.png", letterhead.bottom);
+    zip.file("word/document.xml", `${xml}<w:document xmlns:w="${word}" xmlns:r="${office}" ${drawingNamespaces}><w:body>${content}${gap(0.35)}
+      <w:sectPr><w:pgSz w:w="${mm(210)}" w:h="${mm(297)}"/>
+      <w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>
     </w:body></w:document>`);
     const blob = await zip.generateAsync({ type: "blob", mimeType: docxType, compression: "DEFLATE" });
     return { blob, hasAppendix: overflow.length > 0 };
