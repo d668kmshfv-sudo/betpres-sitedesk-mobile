@@ -1540,7 +1540,7 @@ Menejpráce | -2 000,00 €"></textarea></label>
   <label class="span2">Záručná lehota<textarea id="acceptanceWarranty" rows="3" placeholder="Za akosť Diela je 60 mesiacov..."></textarea></label>
   <label class="span2">Vyjadrenie objednávateľa<textarea id="acceptanceClientStatement" rows="3"></textarea></label>
   <label class="span2">Vyjadrenie zhotoviteľa<textarea id="acceptanceSupplierStatement" rows="3"></textarea></label>
-  <div class="modal-actions span2"><button type="button" class="ghost" data-close="acceptanceModal">Zrušiť</button><button type="submit">Uložiť protokol</button></div>
+  <div class="modal-actions span2"><button type="button" class="ghost" id="acceptanceWordButton" title="Stiahnuť uloženú verziu protokolu" hidden>Word (.docx)</button><button type="button" class="ghost" data-close="acceptanceModal">Zrušiť</button><button type="submit">Uložiť protokol</button></div>
  </form>
 </div></div>
 
@@ -1880,7 +1880,8 @@ Marek Kováč"></textarea>
 
 <div id="toast" class="toast"></div>
 <script src="assets/js/data/seed-data.js?v=5.1.0"></script><script src="assets/js/data/material-passport-data.js?v=5.1.0"></script><script src="assets/js/vendor/jszip.min.js"></script><script src="assets/js/vendor/exceljs.min.js"></script>
-<script src="assets/js/legacy/sitedesk-core.js?v=5.8.19"></script>
+<script src="assets/js/legacy/sitedesk-core.js?v=5.8.20"></script>
+<script src="assets/js/features/acceptance-word.js?v=5.8.20"></script>
 <script src="assets/js/features/budget-workbook-import.js?v=5.8.15"></script>
 <script src="assets/js/features/investor-statements.js?v=5.8.15"></script>
 <script src="assets/js/features/work-spreadsheet.js?v=5.1.0"></script>
