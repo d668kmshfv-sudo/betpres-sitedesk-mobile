@@ -92,6 +92,34 @@ function applyDefectDeletions(target,...additional){
  if(Array.isArray(target.defects))target.defects=target.defects.filter(item=>!deleted.has(item?.id));
  return{removed:before-(target.defects?.length||0),markers:target.defectDeletions.length}
 }
+function billingSyncKey(record){
+ const projectId=String(record?.projectId||"").trim(),id=String(record?.id||"").trim();
+ return projectId&&id?JSON.stringify([projectId,id]):""
+}
+function mergeBillingSyncMarks(...sources){
+ const marks=new Map();
+ for(const source of sources)for(const item of Array.isArray(source)?source:[]){
+  const key=billingSyncKey(item);
+  if(!key||typeof item.deleted!=="boolean"||!Number.isFinite(Date.parse(item.changedAt)))continue;
+  const previous=marks.get(key),time=Date.parse(item.changedAt),previousTime=Date.parse(previous?.changedAt);
+  if(!previous||time>previousTime||(time===previousTime&&item.deleted&&!previous.deleted))
+   marks.set(key,{projectId:String(item.projectId).trim(),id:String(item.id).trim(),deleted:item.deleted,changedAt:new Date(time).toISOString()})
+ }
+ return marks
+}
+function applyBillingSyncMarks(target,...additional){
+ const marks=mergeBillingSyncMarks(target.billingSyncMarks,...additional);
+ if(marks.size||Array.isArray(target.billingSyncMarks))target.billingSyncMarks=[...marks.values()];
+ if(Array.isArray(target.billings))target.billings=target.billings.filter(record=>!marks.get(billingSyncKey(record))?.deleted);
+ return marks
+}
+function markBillingSyncChange(target,record,deleted){
+ const key=billingSyncKey(record);
+ if(!key)return;
+ const previous=mergeBillingSyncMarks(target.billingSyncMarks).get(key);
+ const changedAt=new Date(Math.max(Date.now(),previous?Date.parse(previous.changedAt)+1:0)).toISOString();
+ applyBillingSyncMarks(target,[{id:record.id,projectId:record.projectId,deleted,changedAt}])
+}
 async function siteDeskRestoreDbSnapshotIfNeeded(){
  const db=await siteDeskOpenDb();if(!db)return false;
  const row=await new Promise(resolve=>{try{const req=db.transaction(SITE_DESK_SNAPSHOT_STORE,"readonly").objectStore(SITE_DESK_SNAPSHOT_STORE).get(KEY);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>resolve(null)}catch{resolve(null)}});
@@ -102,6 +130,7 @@ async function siteDeskRestoreDbSnapshotIfNeeded(){
   const restored=JSON.parse(row.value);if(!Array.isArray(restored.projects)||!Array.isArray(restored.companies))return false;
   let localState=null;try{localState=JSON.parse(local||"null")}catch{}
   applyDefectDeletions(restored,localState?.defectDeletions);
+  applyBillingSyncMarks(restored,localState?.billingSyncMarks);
   const restoredSerialized=JSON.stringify(restored);
   state=restored;lastCommittedState=restoredSerialized;
   try{localStorage.setItem(KEY,restoredSerialized);void siteDeskSaveDbSnapshot(restoredSerialized,KEY,{localStorageSaved:true})}catch{}
@@ -123,6 +152,7 @@ const normalizeStateList=key=>{
 ].forEach(normalizeStateList);
 if(!Array.isArray(state.defects))state.defects=[];
 applyDefectDeletions(state);
+applyBillingSyncMarks(state);
 
 const BACH_WORK_STATEMENTS_CLEANUP="remove-bach-corporation-work-statements-2026-09-04";
 function cleanupBachCorporationWorkStatements(currentState){
@@ -469,7 +499,7 @@ function endDirectUndo(){
 window.addEventListener("beforeunload",()=>{if(directSaveTimer)flushDirectState();if(siteDeskPersistTimer)siteDeskFlushPersistNow()});
 window.addEventListener("visibilitychange",()=>{if(document.hidden){if(directSaveTimer)flushDirectState();if(siteDeskPersistTimer)siteDeskFlushPersistNow()}});
 setInterval(()=>{workPreviousIndexCache=new WeakMap();if(workSummaryTimer){cancelAnimationFrame(workSummaryTimer);workSummaryTimer=null;workSummaryPendingStatement=null}},10*60*1000);
-function undoLast(){if(!undoStack.length){toast("Nie je čo vrátiť.");return}const entry=undoStack.pop();try{state=JSON.parse(entry.data);lastCommittedState=entry.data;siteDeskSchedulePersist(entry.data,{backup:true});directUndoActive=false;handoverDraft=null;handoverDraftKey="";renderAll();const active=document.querySelector(".view.active")?.id;if(active==="handover")prepareHandover(true);if(active==="workers")prepareWorkers();if(active==="siteMeetings")prepareControlDay();toast(`Vrátené: ${entry.label||"posledná zmena"}`)}catch{toast("Poslednú zmenu sa nepodarilo vrátiť.")}updateUndoButton()}function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(window.tt);window.tt=setTimeout(()=>e.classList.remove("show"),2200)}function project(id){return state.projects.find(x=>x.id===id)}function company(id){return state.companies.find(x=>x.id===id)}function assignment(pid,cid){return state.assignments.find(x=>x.projectId===pid&&x.companyId===cid)}
+function undoLast(){if(!undoStack.length){toast("Nie je čo vrátiť.");return}const entry=undoStack.pop();try{const currentBillingMarks=mergeBillingSyncMarks(state.billingSyncMarks);const restored=JSON.parse(entry.data);const restoredBillingMarks=mergeBillingSyncMarks(restored.billingSyncMarks);const restoredRecords=(restored.billings||[]).filter(record=>{const key=billingSyncKey(record);return currentBillingMarks.get(key)?.deleted&&!restoredBillingMarks.get(key)?.deleted;});restored.billingSyncMarks=[...mergeBillingSyncMarks(restored.billingSyncMarks,state.billingSyncMarks).values()];for(const record of restoredRecords)markBillingSyncChange(restored,record,false);applyBillingSyncMarks(restored);state=restored;lastCommittedState=JSON.stringify(state);siteDeskSchedulePersist(lastCommittedState,{backup:true});if(restoredRecords.length)queueCloudPush("Vrátenie vymazanej fakturácie");directUndoActive=false;handoverDraft=null;handoverDraftKey="";renderAll();const active=document.querySelector(".view.active")?.id;if(active==="handover")prepareHandover(true);if(active==="workers")prepareWorkers();if(active==="siteMeetings")prepareControlDay();toast(`Vrátené: ${entry.label||"posledná zmena"}`)}catch{toast("Poslednú zmenu sa nepodarilo vrátiť.")}updateUndoButton()}function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(window.tt);window.tt=setTimeout(()=>e.classList.remove("show"),2200)}function project(id){return state.projects.find(x=>x.id===id)}function company(id){return state.companies.find(x=>x.id===id)}function assignment(pid,cid){return state.assignments.find(x=>x.projectId===pid&&x.companyId===cid)}
 function assignmentDocType(a){const t=String(a?.contractType||a?.documentType||"ZoD").trim().toLowerCase();return t.startsWith("obj")?"Obj":"ZoD"}
 function assignmentDocShort(a){return assignmentDocType(a)==="Obj"?"Obj.":"ZoD"}
 function assignmentDocName(a){return assignmentDocType(a)==="Obj"?"objednávky":"zmluvy o dielo"}
@@ -1154,9 +1184,10 @@ async function cloudUploadDiaryAttachment(entry,attachment,workspaceId){
  attachment.path=path;
  return path
 }
-async function cloudPrepareState(workspaceId){
+async function cloudPrepareState(workspaceId,remoteBillingMarks){
  const cloudData=typeof structuredClone==="function"?structuredClone(state):clone(state);
  applyDefectDeletions(cloudData);
+ applyBillingSyncMarks(cloudData,remoteBillingMarks);
  let localStateChanged=false;
  for(const defect of (state.defects||[]).map(item=>({...item,photos:[...(item.photos||[])]}))){
   const cloudDefect=cloudData.defects.find(item=>item.id===defect.id);
@@ -1322,7 +1353,7 @@ async function cloudPush({force=false,silent=false}={}){
   }
 
   const revisionAtStart=cloudLocalRevision;
-  const cloudData=await cloudPrepareState(remote.id),
+  const cloudData=await cloudPrepareState(remote.id,remote.data?.billingSyncMarks),
         result=await cloudRpc("sitedesk_save_workspace",{
          p_workspace_id:remote.id,
          p_expected_version:Number(remote.data_version||0),
@@ -1363,9 +1394,10 @@ const CLOUD_PROTECTED_COLLECTIONS=["projects","companies","assignments","billing
 function cloudMissingLocalRecords(remoteData){
  const missing=[];
  const remotelyDeletedDefects=new Set(mergedDefectDeletions(remoteData.defectDeletions).map(item=>item.id));
+ const billingMarks=mergeBillingSyncMarks(remoteData.billingSyncMarks,state.billingSyncMarks);
  for(const key of CLOUD_PROTECTED_COLLECTIONS){
   const remoteIds=new Set((Array.isArray(remoteData[key])?remoteData[key]:[]).map(item=>item?.id).filter(Boolean));
-  for(const item of Array.isArray(state[key])?state[key]:[]){if(item?.id&&!remoteIds.has(item.id)&&(key!=="defects"||!remotelyDeletedDefects.has(item.id)))missing.push({key,id:item.id})}
+  for(const item of Array.isArray(state[key])?state[key]:[]){if(item?.id&&!remoteIds.has(item.id)&&(key!=="defects"||!remotelyDeletedDefects.has(item.id))&&(key!=="billings"||!billingMarks.get(billingSyncKey(item))?.deleted))missing.push({key,id:item.id})}
  }
  return missing
 }
@@ -1385,12 +1417,17 @@ async function cloudPull({silent=false,replaceLocal=false}={}){
   if(!Array.isArray(imported.projects)||!Array.isArray(imported.companies))throw new Error("Cloudový záznam nemá platný formát BETPRES APP.");
   const remoteDeletionIds=new Set(mergedDefectDeletions(imported.defectDeletions).map(item=>item.id));
   const localDeletionMarkers=mergedDefectDeletions(state.defectDeletions),localDeletionsToUpload=localDeletionMarkers.filter(item=>!remoteDeletionIds.has(item.id)).length;
+  const remoteBillingMarks=mergeBillingSyncMarks(imported.billingSyncMarks);
+  const localBillingMarks=mergeBillingSyncMarks(state.billingSyncMarks);
   const missing=siteDeskHadLocalState||cloudLocalDirty?cloudMissingLocalRecords(imported):[];
   if(missing.length&&!replaceLocal)throw new Error(`V tomto zariadení je ${missing.length} záznamov, ktoré chýbajú v cloude. Automatické načítanie bolo zastavené, aby sa nestratili. Najprv zosynchronizuj alebo skontroluj zálohu.`);
   preserveDefectRecovery();
   siteDeskStoreRecoverySnapshot(CLOUD_PRE_PULL_BACKUP_KEY,JSON.stringify(state));
   if(missing.length){for(const {key,id} of missing){if(!Array.isArray(imported[key]))imported[key]=[];const item=state[key].find(record=>record.id===id);if(item)imported[key].push(clone(item))}}
   applyDefectDeletions(imported,localDeletionMarkers);
+  const billingCountBefore=Array.isArray(imported.billings)?imported.billings.length:0;
+  const billingMarks=applyBillingSyncMarks(imported,[...localBillingMarks.values()]);
+  const billingChangesToUpload=(imported.billings?.length||0)!==billingCountBefore||[...billingMarks].some(([key,mark])=>JSON.stringify(mark)!==JSON.stringify(remoteBillingMarks.get(key)));
   if(imported.projects.some(project=>project.id===state.selectedProjectId))imported.selectedProjectId=state.selectedProjectId;
   state=imported;
   window.applyBetpresDocumentSettings?.();
@@ -1412,6 +1449,7 @@ async function cloudPull({silent=false,replaceLocal=false}={}){
   renderAll();
   if(missing.length||localDeletionsToUpload)queueCloudPush(`Zachované lokálne zmeny (${missing.length+localDeletionsToUpload})`);
   if(bachCleanup.removed)queueCloudPush(`Vymazané súpisy prác Bach corporation (${bachCleanup.removed})`);
+  if(billingChangesToUpload)queueCloudPush("Zosúladenie vymazanej fakturácie");
   cloudSetQuickStatus("connected",`Cloud v${cloudConfig.lastCloudVersion}`);
   setCloudMessage("cloudSyncMessage",`Cloudové dáta boli načítané. Verzia ${cloudConfig.lastCloudVersion}.${missing.length?` Zachované lokálne záznamy: ${missing.length}.`:""}`,"success");
   clearLatestCloudRequest();
@@ -2460,7 +2498,10 @@ function renderBilling(){
  document.querySelectorAll("[data-del-billing]").forEach(button=>{
   button.onclick=()=>{
    if(confirm("Vymazať tento záznam fakturácie?")){
-    state.billings=state.billings.filter(item=>item.id!==button.dataset.delBilling);
+    const record=state.billings.find(item=>item.id===button.dataset.delBilling);
+    if(!record)return;
+    markBillingSyncChange(state,record,true);
+    state.billings=state.billings.filter(item=>item.id!==record.id);
     save("Vymazanie fakturácie")
    }
   }

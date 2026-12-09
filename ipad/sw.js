@@ -1,4 +1,4 @@
-const CACHE = "betpres-sitedesk-online-1.8.17";
+const CACHE = "betpres-sitedesk-online-1.8.18";
 const CACHE_PREFIX = "betpres-sitedesk-online-";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
@@ -9,7 +9,7 @@ const SHELL = [
   "assets/js/ipad-bridge.js?v=5.8.15", "assets/js/bootstrap/startup-guard.js?v=5.6.0",
   "assets/js/features/subcontract-admin.js?v=5.8.16", "assets/js/features/budget-workbook-import.js?v=5.8.15", "assets/js/features/investor-statements.js?v=5.8.15", "assets/js/features/diary-review-admin.js?v=5.8.15", "assets/js/features/module-permissions-admin.js?v=5.8.15",
   "assets/js/data/seed-data.js?v=5.1.0", "assets/js/data/material-passport-data.js?v=5.1.0",
-  "assets/js/vendor/jszip.min.js", "assets/js/vendor/exceljs.min.js", "assets/js/vendor/pdfjs/pdf.mjs", "assets/js/vendor/pdfjs/pdf.worker.mjs", "assets/js/legacy/sitedesk-core.js?v=5.8.17",
+  "assets/js/vendor/jszip.min.js", "assets/js/vendor/exceljs.min.js", "assets/js/vendor/pdfjs/pdf.mjs", "assets/js/vendor/pdfjs/pdf.worker.mjs", "assets/js/legacy/sitedesk-core.js?v=5.8.18",
   "assets/js/features/work-spreadsheet.js?v=5.1.0", "assets/js/features/work-statement-roundtrip.js?v=5.8.15",
   "assets/js/features/pdf-preview.js?v=5.8.15", "assets/js/features/billing-period-pdf.js?v=5.8.15", "assets/js/features/timesheet-pdf-export.js?v=5.8.15",
   "assets/js/features/appearance-settings.js?v=5.3.1", "assets/js/features/document-settings.js?v=5.8.15",
