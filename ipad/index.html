@@ -1524,8 +1524,8 @@ Menejpráce | -2 000,00 €"></textarea></label>
   <label>Cena diela podľa ZoD (€ bez DPH)<input id="acceptanceContractPrice" inputmode="decimal" placeholder="napr. 405 000,00"></label>
   <label>Cena dodatkov spolu<input id="acceptanceAdditionsPrice" readonly placeholder="počíta sa z dodatkov"></label>
   <div class="acceptance-actual-price-field"><label for="acceptanceActualPrice">Skutočná cena diela bez DPH</label><div class="acceptance-actual-price-entry"><input id="acceptanceActualPrice" inputmode="decimal" aria-describedby="acceptancePriceMode" placeholder="Vypočítaná cena alebo ručná suma"><button type="button" class="ghost" id="acceptanceResetActualPrice">Použiť výpočet</button></div><small id="acceptancePriceMode">Automaticky: cena podľa ZoD + dodatky − odpočty.</small></div>
-  <label>Skutočne vyfakturované bez DPH<input id="acceptanceInvoicedAmount" readonly placeholder="Súčet fakturácie firmy na stavbe"><small>Súčet uložených fakturácií tejto firmy na aktívnej stavbe.</small></label>
-  <div class="assignment-info span2 acceptance-calculation-note"><strong>Výpočet ceny:</strong> Skutočná cena diela = <b>cena podľa ZoD + dodatky − odpočty</b>. Skutočne vyfakturované sa preberá osobitne z fakturácie.</div>
+  <label>Skutočne vyfakturované bez DPH<input id="acceptanceInvoicedAmount" inputmode="decimal" aria-describedby="acceptanceInvoicedAmountHelp"><small id="acceptanceInvoicedAmountHelp">Predvyplnenú sumu z fakturácie môžeš upraviť. Prázdne pole pri uložení použije aktuálny súčet z fakturácie.</small></label>
+  <div class="assignment-info span2 acceptance-calculation-note"><strong>Výpočet ceny:</strong> Skutočná cena diela = <b>cena podľa ZoD + dodatky − odpočty</b>.</div>
   <label>Výsledok<select id="acceptanceResult">
    <option>Prevzaté bez vád</option>
    <option>Prevzaté s vadami a nedorobkami</option>
@@ -1533,9 +1533,7 @@ Menejpráce | -2 000,00 €"></textarea></label>
   </select></label>
   <label>Za objednávateľa<input id="acceptanceClientRep" placeholder="Meno zástupcu BETPRES"></label>
   <label>Za zhotoviteľa<input id="acceptanceSupplierRep" placeholder="Meno zástupcu firmy"></label>
-  <label class="span2">Odovzdané doklady (1 riadok = 1 doklad)<textarea id="acceptanceDocuments" rows="4" placeholder="Kópie stavebného denníka
-Revízne správy
-Certifikáty"></textarea></label>
+  <label class="span2">Odovzdané doklady (1 riadok = 1 doklad)<textarea id="acceptanceDocuments" rows="4"></textarea></label>
   <label class="span2">Vady, nedorobky a poznámky<textarea id="acceptanceNotes" rows="5" placeholder="Popis zistení, termín odstránenia alebo ďalšie podmienky"></textarea></label>
   <label>Zmluvné pokuty sa<select id="acceptancePenalty"><option>Neuplatňujú</option><option>Uplatňujú</option></select></label>
   <label>Zrážka za zníženú kvalitu sa<select id="acceptanceQualityDeduction"><option>Neuplatňuje</option><option>Uplatňuje</option></select></label>
@@ -1883,7 +1881,7 @@ Marek Kováč"></textarea>
 
 <div id="toast" class="toast"></div>
 <script src="assets/js/data/seed-data.js?v=5.1.0"></script><script src="assets/js/data/material-passport-data.js?v=5.1.0"></script><script src="assets/js/vendor/jszip.min.js"></script><script src="assets/js/vendor/exceljs.min.js"></script>
-<script src="assets/js/legacy/sitedesk-core.js?v=5.8.15"></script>
+<script src="assets/js/legacy/sitedesk-core.js?v=5.8.17"></script>
 <script src="assets/js/features/budget-workbook-import.js?v=5.8.15"></script>
 <script src="assets/js/features/investor-statements.js?v=5.8.15"></script>
 <script src="assets/js/features/work-spreadsheet.js?v=5.1.0"></script>

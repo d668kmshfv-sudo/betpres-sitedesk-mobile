@@ -8695,6 +8695,13 @@ function acceptanceManualPriceValue(value){
  const valid=/^[+\-−]?\s*(?:(?:\d{1,3}(?:[ .]\d{3})+|\d+)(?:,\d{1,2})?|(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)$/;
  return valid.test(raw)?acceptanceNumberValue(raw):null
 }
+function acceptanceBilledAmount(projectId,companyId){
+ if(!companyId)return "";
+ const total=state.billings
+  .filter(record=>record.projectId===projectId&&record.companyId===companyId)
+  .reduce((sum,record)=>sum+Number(record.amount||0),0);
+ return acceptanceMoney(total)
+}
 function acceptanceRecalculatePrices(){
  if(!$("acceptanceContractPrice")||!$("acceptanceActualPrice"))return;
  const contractValue=$("acceptanceContractPrice").value.trim(),base=acceptanceNumberValue(contractValue);
@@ -8702,9 +8709,6 @@ function acceptanceRecalculatePrices(){
  if($("acceptanceAdditionsPrice"))$("acceptanceAdditionsPrice").value=acceptanceMoney(add);
  if(!acceptanceActualPriceManual)$("acceptanceActualPrice").value=contractValue?acceptanceMoney(workRound(base+add,2)):"";
  if($("acceptancePriceMode"))$("acceptancePriceMode").textContent=acceptanceActualPriceManual?"Ručná cena zostane zachovaná aj pri zmene ZoD alebo dodatkov.":"Automaticky: cena podľa ZoD + dodatky − odpočty.";
- const companyId=$("acceptanceCompany").value;
- const invoiced=state.billings.filter(record=>record.projectId===state.selectedProjectId&&record.companyId===companyId).reduce((sum,record)=>sum+Number(record.amount||0),0);
- if($("acceptanceInvoicedAmount"))$("acceptanceInvoicedAmount").value=companyId?acceptanceMoney(invoiced):""
 }
 function acceptanceFillFromAssignment(companyId,force=false){
  const a=assignment(state.selectedProjectId,companyId),c=company(companyId);
@@ -8824,6 +8828,10 @@ const acceptanceDefaultClientStatement="Prípadné požiadavky investora budú r
 const acceptanceDefaultSupplierStatement="Bez výhrad";
 function acceptanceSetValue(id,value){if($(id))$(id).value=value??""}
 function acceptanceGetValue(id){return $(id)?$(id).value:""}
+function acceptanceDocumentLines(value){
+ const lines=Array.isArray(value)?value:String(value??"").split(/\r?\n/);
+ return lines.map(line=>String(line??"").trim()).filter(Boolean)
+}
 function acceptanceAssignmentAdditionLines(a){
  return assignmentAddenda(a).map(addendum=>`${assignmentAddendumLabel(addendum)} – ${String(addendum.name||"Dodatok k zmluve").trim()} | ${acceptanceMoney(parseWorkNumber(addendum.price||0))}`)
 }
@@ -8886,7 +8894,7 @@ openAcceptance=function(id="",prefillCompanyId=""){
  acceptanceSetValue("acceptanceActualEnd",x?.actualEnd||"");
  acceptanceSetValue("acceptanceContractPrice",x?.contractPrice||baseAssignment?.contractPrice||"");
  acceptanceSetValue("acceptanceResult",x?.result||"Prevzaté bez vád");
- acceptanceSetValue("acceptanceDocuments",Array.isArray(x?.documents)?x.documents.join("\n"):(x?.documentsText||""));
+ acceptanceSetValue("acceptanceDocuments",acceptanceDocumentLines(x?.documents??x?.documentsText).join("\n"));
  acceptanceSetValue("acceptanceNotes",x?.notes||"");
  acceptanceSetValue("acceptancePenalty",x?.penalty||"Neuplatňujú");
  acceptanceSetValue("acceptanceQualityDeduction",x?.qualityDeduction||"Neuplatňuje");
@@ -8898,10 +8906,17 @@ openAcceptance=function(id="",prefillCompanyId=""){
  acceptanceSetValue("acceptanceSupplierRep",x?.supplierRep||baseAssignment?.contact||company(selectedCompanyId)?.contact||"");
  acceptanceActualPriceManual=Boolean(String(x?.actualPriceOverride||"").trim());
  acceptanceSetValue("acceptanceActualPrice",acceptanceActualPriceManual?x.actualPriceOverride:"");
+ acceptanceSetValue("acceptanceInvoicedAmount",String(x?.invoicedPrice??"").trim()||acceptanceBilledAmount(state.selectedProjectId,selectedCompanyId));
  acceptanceRecalculatePrices();
  $("acceptanceModal").classList.remove("hidden")
 };
-if($("acceptanceCompany"))$("acceptanceCompany").onchange=()=>{acceptanceActualPriceManual=false;acceptanceSetValue("acceptanceActualPrice","");acceptanceFillFromAssignment($("acceptanceCompany").value,true)};
+if($("acceptanceCompany"))$("acceptanceCompany").onchange=()=>{
+ const companyId=acceptanceGetValue("acceptanceCompany");
+ acceptanceActualPriceManual=false;
+ acceptanceSetValue("acceptanceActualPrice","");
+ acceptanceSetValue("acceptanceInvoicedAmount",acceptanceBilledAmount(state.selectedProjectId,companyId));
+ acceptanceFillFromAssignment(companyId,true)
+};
 ["acceptanceContractPrice","acceptanceAdditions"].forEach(id=>{if($(id))$(id).addEventListener("input",acceptanceRecalculatePrices)});
 if($("acceptanceActualPrice")){
  $("acceptanceActualPrice").addEventListener("input",()=>{acceptanceActualPriceManual=true;acceptanceRecalculatePrices()});
@@ -8923,16 +8938,28 @@ if($("acceptanceForm"))$("acceptanceForm").onsubmit=e=>{
   if(manualAmount===null){alert("Zadaj platnú skutočnú cenu diela, napríklad 405 000,00.");$("acceptanceActualPrice").focus();return}
   actualPriceOverride=acceptanceMoney(manualAmount);acceptanceSetValue("acceptanceActualPrice",actualPriceOverride)
  }
+ const companyId=acceptanceGetValue("acceptanceCompany");
+ const invoicedInput=acceptanceGetValue("acceptanceInvoicedAmount").trim();
+ let invoicedPrice=acceptanceBilledAmount(state.selectedProjectId,companyId);
+ if(invoicedInput){
+  const amount=acceptanceManualPriceValue(invoicedInput);
+  if(amount===null){
+   alert("Zadaj platnú vyfakturovanú sumu bez DPH, napríklad 12 500,00.");
+   $("acceptanceInvoicedAmount").focus();
+   return
+  }
+  invoicedPrice=acceptanceMoney(amount)
+ }
  const id=$("acceptanceId").value||uid("ap");
- const docs=acceptanceGetValue("acceptanceDocuments").split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+ const docs=acceptanceDocumentLines(acceptanceGetValue("acceptanceDocuments"));
  const record={
-  id,projectId:state.selectedProjectId,companyId:acceptanceGetValue("acceptanceCompany"),date:acceptanceGetValue("acceptanceDate"),
+  id,projectId:state.selectedProjectId,companyId,date:acceptanceGetValue("acceptanceDate"),
   protocolNo:acceptanceGetValue("acceptanceProtocolNo").trim()||acceptanceProtocolNoFromContract(acceptanceGetValue("acceptanceContractNo")),
   contractNo:acceptanceGetValue("acceptanceContractNo").trim(),subject:acceptanceGetValue("acceptanceSubject").trim(),
   additions:acceptanceGetValue("acceptanceAdditions").trim(),additionsPrice:acceptanceGetValue("acceptanceAdditionsPrice"),
   location:acceptanceGetValue("acceptanceLocation").trim(),contractStart:acceptanceGetValue("acceptanceContractStart")||"",contractEnd:acceptanceGetValue("acceptanceContractEnd")||"",
   actualStart:acceptanceGetValue("acceptanceActualStart")||"",actualEnd:acceptanceGetValue("acceptanceActualEnd")||"",
-  contractPrice:acceptanceGetValue("acceptanceContractPrice").trim(),actualPrice:acceptanceGetValue("acceptanceActualPrice").trim(),actualPriceOverride,invoicedPrice:acceptanceGetValue("acceptanceInvoicedAmount").trim(),
+  contractPrice:acceptanceGetValue("acceptanceContractPrice").trim(),actualPrice:acceptanceGetValue("acceptanceActualPrice").trim(),actualPriceOverride,invoicedPrice,
   result:acceptanceGetValue("acceptanceResult"),documents:docs,documentsText:docs.join("\n"),notes:acceptanceGetValue("acceptanceNotes").trim(),
   penalty:acceptanceGetValue("acceptancePenalty")||"Neuplatňujú",qualityDeduction:acceptanceGetValue("acceptanceQualityDeduction")||"Neuplatňuje",
   penaltyReason:acceptanceGetValue("acceptancePenaltyReason").trim()||"Nie je",warranty:acceptanceGetValue("acceptanceWarranty").trim()||acceptanceDefaultWarrantyText,
@@ -8948,9 +8975,12 @@ printAcceptance=function(id){
  const x=state.acceptanceProtocols.find(v=>v.id===id);if(!x)return;
  const p=project(x.projectId),c=company(x.companyId),a=assignment(x.projectId,x.companyId),w=window.open("","_blank");
  if(!w){alert("Prehliadač zablokoval okno pre tlač.");return}
- const docs=(Array.isArray(x.documents)?x.documents:[]).filter(Boolean);
+ const docs=acceptanceDocumentLines(x.documents??x.documentsText);
  const maxDocs=6;
- const docRows=(docs.length?docs:["Kópie stavebného denníka","Doklady k odovzdaniu diela"]).concat(["-","-","-"]).slice(0,maxDocs).map((d,i)=>`<tr><td>${i<docs.length?i+1:"-"}. ${esc(d)}</td></tr>`).join("");
+ const docRows=Array.from({length:Math.min(docs.length+3,maxDocs)},(_,index)=>{
+  const entry=docs[index];
+  return `<tr><td>${entry?`${index+1}. ${esc(entry)}`:""}</td></tr>`
+ }).join("");
  const additions=acceptanceAdditionItems(x.additions||"");
  const addRows=(additions.length?additions:[{no:"-",desc:"Bez dodatkov",priceText:"0,00 € bez DPH"}]).slice(0,5).map(item=>`<tr><td style="width:20mm;text-align:center">${esc(item.no)}</td><td>${esc(item.desc)}</td><td style="width:40mm;text-align:right"><b>${esc(item.priceText||"")}</b></td></tr>`).join("");
  const rawDefects=String(x.notes||"Bez vád a nedorobkov.").split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
@@ -8964,12 +8994,19 @@ printAcceptance=function(id){
  const penalty=acceptancePenaltyChecks(x.penalty||"Neuplatňujú"),quality=acceptanceQualityChecks(x.qualityDeduction||"Neuplatňuje");
  const contractValue=x.contractPrice||a?.contractPrice||"",additionsTotal=acceptanceAdditionsSum(x.additions||""),basePrice=esc(acceptancePriceDisplay(contractValue)),additionsPrice=esc(acceptanceMoney(additionsTotal)),
        actualPrice=esc(x.actualPriceOverride?acceptancePriceDisplay(x.actualPriceOverride):contractValue?acceptanceMoney(workRound(acceptanceNumberValue(contractValue)+additionsTotal,2)):acceptancePriceDisplay(x.actualPrice)),
-       invoicedTotal=state.billings.filter(record=>record.projectId===x.projectId&&record.companyId===x.companyId).reduce((sum,record)=>sum+Number(record.amount||0),0),
-       invoicedPrice=esc(x.invoicedPrice||acceptanceMoney(invoicedTotal));
+       invoicedPrice=esc(String(x.invoicedPrice??"").trim()||acceptanceBilledAmount(x.projectId,x.companyId));
  const html=`<!doctype html><html lang="sk"><head><meta charset="utf-8"><title>Preberací protokol</title><style>
-@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;font-family:Arial,sans-serif;color:#111}.ap-page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always}.ap-page:last-child{page-break-after:auto}.ap-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}.ap-content{position:relative;z-index:1;padding:36mm 15mm 31mm;font-size:9.5px;line-height:1.18}.ap-title{width:100%;border-collapse:collapse;margin-bottom:3.2mm;table-layout:fixed}.ap-title td{border:1.2px solid #111;padding:2mm;font-size:10.2px}.ap-title .main{text-align:center;font-size:11.5px}.ap-table{width:100%;border-collapse:collapse;margin-bottom:2.4mm;table-layout:fixed}.ap-table td,.ap-table th{border:1px solid #111;padding:1.35mm 1.65mm;vertical-align:middle;overflow-wrap:anywhere}.ap-table .lbl,.ap-table th{background:#f2f5f8;font-weight:700}.ap-parties{table-layout:fixed}.ap-parties .vertical{width:12mm;text-align:center;background:#f7f7f7}.ap-parties .vertical span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}.ap-section-title{border:1px solid #111;background:#f2f5f8;font-weight:700;padding:1.55mm 1.8mm;margin-top:1.9mm}.ap-docs{border-collapse:collapse;width:100%;height:auto}.ap-docs td{border:1px solid #111;padding:1.25mm 1.6mm}.ap-docwrap{display:grid;grid-template-columns:16mm 1fr;margin-bottom:2.4mm}.ap-vlabel{border:1px solid #111;border-right:0;text-align:center;background:#f7f7f7}.ap-vlabel span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}.red{color:#d01818;font-weight:700}.ap-check{font-size:11px}.ap-defects{height:68mm;border:1px solid #111;padding:2.5mm 3mm;line-height:1.32;font-size:9.4px;overflow:hidden}.ap-defects.medium{font-size:8.2px;line-height:1.22}.ap-defects.compact{font-size:7.3px;line-height:1.13}.ap-remarks td{height:11mm}.ap-sign{height:52mm;margin-top:2.2mm}.ap-sign td{width:50%;vertical-align:top;padding:3mm 3.5mm}.ap-sign .line{margin-top:10mm}.ap-note{font-size:7.4px;color:#666;margin-top:1mm}.ap-page2 .ap-content{padding-top:38mm} .ap-page2 .ap-title{margin-bottom:4mm}.ap-footer-note{font-size:8px;color:#666} @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ap-page{margin:0}}
+@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;background:#fff;font-family:Arial,sans-serif;color:#111}.ap-page{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always}.ap-page:last-child{page-break-after:auto}.ap-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}.ap-content{position:relative;z-index:1;padding:36mm 15mm 31mm;font-size:9.5px;line-height:1.18}.ap-title{width:100%;border-collapse:collapse;margin-bottom:3.2mm;table-layout:fixed}.ap-title td{border:1.2px solid #111;padding:2mm;font-size:10.2px}.ap-title .main{text-align:center;font-size:11.5px}.ap-table{width:100%;border-collapse:collapse;margin-bottom:2.4mm;table-layout:fixed}.ap-table td,.ap-table th{border:1px solid #111;padding:1.35mm 1.65mm;vertical-align:middle;overflow-wrap:anywhere}.ap-table .lbl,.ap-table th{background:#f2f5f8;font-weight:700}.ap-parties{table-layout:fixed}.ap-parties .vertical{width:12mm;text-align:center;background:#f7f7f7}.ap-parties .vertical span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}.ap-section-title{border:1px solid #111;background:#f2f5f8;font-weight:700;padding:1.55mm 1.8mm;margin-top:1.9mm}.ap-docs{border-collapse:collapse;width:100%;height:auto}.ap-docs td{border:1px solid #111;padding:1.25mm 1.6mm}.ap-docwrap{display:grid;grid-template-columns:16mm 1fr;margin-bottom:2.4mm}.ap-vlabel{border:1px solid #111;border-right:0;text-align:center;background:#f7f7f7}.ap-vlabel span{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700}.ap-check{font-size:11px}.ap-defects{height:68mm;border:1px solid #111;padding:2.5mm 3mm;line-height:1.32;font-size:9.4px;overflow:hidden}.ap-defects.medium{font-size:8.2px;line-height:1.22}.ap-defects.compact{font-size:7.3px;line-height:1.13}.ap-remarks td{height:11mm}.ap-sign{height:52mm;margin-top:2.2mm}.ap-sign td{width:50%;vertical-align:top;padding:3mm 3.5mm}.ap-sign .line{margin-top:10mm}.ap-note{font-size:7.4px;color:#666;margin-top:1mm}.ap-page2 .ap-content{padding-top:38mm} .ap-page2 .ap-title{margin-bottom:4mm}.ap-footer-note{font-size:8px;color:#666} @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ap-page{margin:0}}
 </style></head><body>
-<section class="ap-page"><img class="ap-bg" src="${LETTERHEAD_IMAGE}" alt=""><div class="ap-content"><table class="ap-title"><tr><td class="main"><b>PROTOKOL O ODOVZDANÍ A PREVZATÍ STAVEBNÉHO DIELA</b></td><td style="width:35mm;text-align:center">${protocolNo}</td><td style="width:22mm;text-align:center">str.1/2</td></tr></table>${parties}<table class="ap-table"><colgroup><col style="width:40mm"><col><col style="width:40mm"><col></colgroup><tr><td class="lbl">Zmluva o dielo/obj. č.</td><td colspan="3">${esc(x.contractNo||a?.contractNo||"—")}</td></tr><tr><td class="lbl">Predmet Zmluvy o dielo</td><td colspan="3"><i>${esc(x.subject||a?.scope||"—")}</i></td></tr><tr><td class="lbl">Začiatok realizácie podľa ZoD</td><td>${esc(x.contractStart?fmtDateISO(x.contractStart):"—")}</td><td class="lbl">Skutočný začiatok realizácie</td><td>${esc(x.actualStart?fmtDateISO(x.actualStart):"—")}</td></tr><tr><td class="lbl">Dokončenie podľa ZoD</td><td>${esc(x.contractEnd?fmtDateISO(x.contractEnd):"—")}</td><td class="lbl">Skutočný termín dokončenia</td><td class="red">${esc(x.actualEnd?fmtDateISO(x.actualEnd):"—")}</td></tr><tr><td class="lbl">Cena diela podľa ZoD bez DPH</td><td colspan="3">${basePrice}</td></tr><tr><td class="lbl">Cena dodatkov spolu</td><td colspan="3">${additionsPrice}</td></tr><tr><td class="lbl">Skutočná cena diela</td><td colspan="3" class="red">${actualPrice}</td></tr><tr><td class="lbl">Skutočne vyfakturované bez DPH</td><td colspan="3">${invoicedPrice}</td></tr></table><div class="ap-section-title">Dodatky k zmluve</div><table class="ap-table"><tr><th style="width:20mm">Dodatok č.</th><th>Popis dodatku</th><th style="width:40mm">Cena dodatku bez DPH</th></tr>${addRows}</table><div class="ap-section-title">Po prehliadke diela a technickej dokumentácie vykonali vyššie uvedení zástupcovia objednávateľa a zhotoviteľa preberacie konanie.</div><div class="ap-docwrap"><div class="ap-vlabel"><span>Odovzdané listinné doklady</span></div><table class="ap-docs">${docRows}</table></div>${docs.length>maxDocs?`<div class="ap-note">Ďalšie odovzdané doklady sú uvedené v prílohe protokolu.</div>`:""}</div></section>
+<section class="ap-page"><img class="ap-bg" src="${LETTERHEAD_IMAGE}" alt=""><div class="ap-content"><table class="ap-title"><tr><td class="main"><b>PROTOKOL O ODOVZDANÍ A PREVZATÍ STAVEBNÉHO DIELA</b></td><td style="width:35mm;text-align:center">${protocolNo}</td><td style="width:22mm;text-align:center">str.1/2</td></tr></table>${parties}<table class="ap-table"><colgroup><col style="width:40mm"><col><col style="width:40mm"><col></colgroup>
+<tr><td class="lbl">Zmluva o dielo/obj. č.</td><td colspan="3">${esc(x.contractNo||a?.contractNo||"—")}</td></tr>
+<tr><td class="lbl">Predmet Zmluvy o dielo</td><td colspan="3"><i>${esc(x.subject||a?.scope||"—")}</i></td></tr>
+<tr><td class="lbl">Začiatok realizácie podľa ZoD</td><td>${esc(x.contractStart?fmtDateISO(x.contractStart):"—")}</td><td class="lbl">Skutočný začiatok realizácie</td><td>${esc(x.actualStart?fmtDateISO(x.actualStart):"—")}</td></tr>
+<tr><td class="lbl">Dokončenie podľa ZoD</td><td>${esc(x.contractEnd?fmtDateISO(x.contractEnd):"—")}</td><td class="lbl">Skutočný termín dokončenia</td><td>${esc(x.actualEnd?fmtDateISO(x.actualEnd):"—")}</td></tr>
+<tr><td class="lbl">Cena diela podľa ZoD bez DPH</td><td colspan="3">${basePrice}</td></tr>
+<tr><td class="lbl">Cena dodatkov spolu</td><td colspan="3">${additionsPrice}</td></tr>
+<tr><td class="lbl">Skutočná cena diela</td><td colspan="3">${actualPrice}</td></tr>
+<tr><td class="lbl">Skutočne vyfakturované bez DPH</td><td colspan="3">${invoicedPrice}</td></tr></table><div class="ap-section-title">Dodatky k zmluve</div><table class="ap-table"><tr><th style="width:20mm">Dodatok č.</th><th>Popis dodatku</th><th style="width:40mm">Cena dodatku bez DPH</th></tr>${addRows}</table><div class="ap-section-title">Po prehliadke diela a technickej dokumentácie vykonali vyššie uvedení zástupcovia objednávateľa a zhotoviteľa preberacie konanie.</div><div class="ap-docwrap"><div class="ap-vlabel"><span>Odovzdané listinné doklady</span></div><table class="ap-docs">${docRows}</table></div>${docs.length>maxDocs?`<div class="ap-note">Ďalšie odovzdané doklady sú uvedené v prílohe protokolu.</div>`:""}</div></section>
 <section class="ap-page ap-page2"><img class="ap-bg" src="${LETTERHEAD_IMAGE}" alt=""><div class="ap-content"><table class="ap-title"><tr><td class="main"><b>PROTOKOL O ODOVZDANÍ A PREVZATÍ STAVEBNÉHO DIELA</b></td><td style="width:35mm;text-align:center">${protocolNo}</td><td style="width:22mm;text-align:center">str.2/2</td></tr></table><div class="ap-docwrap"><div class="ap-vlabel"><span>Zistené závady a nedorobky – termín odstránenia</span></div><div class="ap-defects ${defectClass}">${defectRows}</div></div><table class="ap-table"><tr><td class="lbl" colspan="2">Zmluvné pokuty sa:</td></tr><tr><td class="ap-check">${penalty.no} Neuplatňujú</td><td class="ap-check">${penalty.yes} Uplatňujú</td></tr><tr><td class="lbl" colspan="2">Zrážka za zníženú kvalitu sa:</td></tr><tr><td class="ap-check">${quality.no} Neuplatňuje</td><td class="ap-check">${quality.yes} Uplatňuje</td></tr><tr><td class="lbl" colspan="2">Dôvod udelenia zmluvnej pokuty / zrážky:</td></tr><tr><td colspan="2"><b>${esc(x.penaltyReason||"Nie je")}</b></td></tr><tr><td class="lbl" colspan="2">Záručná lehota:</td></tr><tr><td colspan="2"><i>${esc(x.warranty||acceptanceDefaultWarrantyText)}</i></td></tr></table><table class="ap-table ap-remarks"><tr><td class="lbl" style="width:34mm">Objednávateľ</td><td>${esc(x.clientStatement||acceptanceDefaultClientStatement)}</td></tr><tr><td class="lbl">Zhotoviteľ</td><td>${esc(x.supplierStatement||acceptanceDefaultSupplierStatement)}</td></tr></table><div class="ap-section-title">Tento protokol potvrdzujú svojimi podpismi</div><table class="ap-table ap-sign"><tr><td><b>Za zhotoviteľa:</b><br><br><i>${esc(x.supplierRep||a?.contact||"")}</i><div class="line">podpis</div><div class="line">pečiatka</div><div style="margin-top:3mm"><b>Dátum ${esc(x.date?fmtDateISO(x.date):"")}</b></div></td><td><b>Za objednávateľa:</b><br><br><i>${esc(x.clientRep||p?.manager||"")}</i><div class="line">podpis</div><div class="line">pečiatka</div><div style="margin-top:3mm"><b>Dátum ${esc(x.date?fmtDateISO(x.date):"")}</b></div></td></tr></table><div class="ap-footer-note">Hlavný protokol je dvojstranový. Dlhé zoznamy vád, fotodokumentácia a ďalšie doklady sa exportujú ako príloha.</div></div></section><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`;
  w.document.write(html);w.document.close()
 };
