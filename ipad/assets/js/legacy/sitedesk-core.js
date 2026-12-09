@@ -6992,7 +6992,7 @@ function renderWorkStatements(){
  if(selectedWorkCompanyId&&!companies.some(c=>c.id===selectedWorkCompanyId))selectedWorkCompanyId="";
  $("workStatementCompany").innerHTML=optionList(companies,selectedWorkCompanyId,x=>x.name,"Vyber firmu");
  $("workStatementCompany").value=selectedWorkCompanyId;
- for(const id of ["addWorkRow","saveWorkStatement","saveAndBillWorkStatement"])if($(id))$(id).disabled=!selectedWorkCompanyId;
+ for(const id of ["addWorkRow","saveWorkStatement"])if($(id))$(id).disabled=!selectedWorkCompanyId;
  const currentAssignment=assignment(state.selectedProjectId,selectedWorkCompanyId),baseWorkLabel=assignmentDocType(currentAssignment)==="Obj"?"Objednávka":"ZoD",baseWorkId=workDocumentId(baseWorkLabel);
  if($("workStatementSourceFilter")){const current=selectedWorkDocFilter||baseWorkId;$("workStatementSourceFilter").innerHTML=workBudgetOptions(selectedWorkCompanyId);if([...$("workStatementSourceFilter").options].some(o=>o.value===current)){$("workStatementSourceFilter").value=current;selectedWorkDocFilter=current}else{selectedWorkDocFilter=baseWorkId;$("workStatementSourceFilter").value=selectedWorkDocFilter}}
  $("workStatementPeriod").value=selectedWorkPeriod||todayMonthValue();if($("workCurrentPeriodHead"))$("workCurrentPeriodHead").textContent=`Aktuálne obdobie (${selectedWorkPeriod})`;
@@ -7556,31 +7556,6 @@ $("saveWorkStatement").onclick=()=>{
  const s=getWorkStatement(false);if(!s)return;
  s.status="saved";s.savedAt=new Date().toISOString();s.updatedAt=s.savedAt;
  save(`Súpis č. ${s.number} bol uložený.`)
-};
-if($("saveAndBillWorkStatement"))$("saveAndBillWorkStatement").onclick=()=>{
- const s=getWorkStatement(false);if(!s)return;
-  const selectedItems=workItemsForCurrentDocument(s),overOrderItems=selectedItems.filter(item=>isMeasuredWorkOrderItem(item)&&workItemCalc(s,item).over);
-  if(overOrderItems.length){alert(`${overOrderItems.length} ${overOrderItems.length===1?"položka prekračuje":"položky prekračujú"} dohodnuté množstvo. Uprav množstvo za aktuálny mesiac pred pridaním do fakturácie.`);return}
-  const missingOrderPrices=selectedItems.filter(item=>isMeasuredWorkOrderItem(item)&&Math.abs(parseWorkNumber(item.currentQty))>.000001&&!workNumericInputIsValid(item.unitPrice));
-  if(missingOrderPrices.length){alert("Položka objednávky s vykázaným množstvom nemá jednotkovú cenu. Doplň ju pred fakturáciou.");return}
- const amount=workItemSummary(s,"currentPrice");
- if(amount<=0){alert("V aktuálnom období nie je suma na fakturáciu. Doplň množstvá alebo ceny položiek.");return}
-  const a=assignment(s.projectId,s.companyId),selectedDoc=selectedWorkDocument(),orderMode=isSelectedWorkOrderDocument(),activeDocs=[...new Set(selectedItems.filter(item=>String(item.type||"").toUpperCase()!=="D"&&Math.abs(workItemCalc(s,item).currentPrice)>.005).map(item=>workItemSourceLabel(item)||"ZoD"))],
-        addenda=activeDocs.filter(label=>/dodat/i.test(label)),existing=workBillingForSelectedDocument(s),now=new Date().toISOString(),
-        contractPrice=orderMode?parseWorkNumber(selectedDoc?.price||0):parseWorkNumber(a?.contractPrice||a?.billingContractPrice||savedBillingContractPrice(s.companyId)||0),
-       record={
-        id:existing?.id||uid("b"),projectId:s.projectId,companyId:s.companyId,month:s.period,amount:workRound(amount,2),
-        contractPrice:contractPrice||"",amendmentNo:addenda.join(", "),workStatementId:s.id,workStatementNo:s.number,
-         sourceDocId:orderMode?selectedDoc.id:"",billingDocumentId:orderMode?`order:${String(selectedDoc.id||"").replace(/^assignment-order:/,"")}`:"base",billingDocumentLabel:orderMode?selectedDoc.label:assignmentDocRef(a),
-         source:"work-statement",sourceLabel:`Súpis č. ${s.number}`,documents:activeDocs,updatedAt:now
-       };
- if(existing&&workRound(parseWorkNumber(existing.amount),2)!==record.amount&&!confirm(`Pozor, suma súpisu ${eur.format(record.amount)} sa líši od už uloženej fakturácie ${eur.format(parseWorkNumber(existing.amount))}. Pokračovaním sa fakturovaná suma prepíše. Chceš pokračovať?`))return;
- if(existing)Object.assign(existing,record);else state.billings.push(record);
-  if(!orderMode)storeBillingContractPrice(record.companyId,record.contractPrice,record.projectId);
- s.status="billed";s.savedAt=s.savedAt||now;s.billedAt=now;s.billingId=record.id;s.updatedAt=now;
- save(existing?`Fakturácia zo súpisu č. ${s.number} bola aktualizovaná.`:`Súpis č. ${s.number} bol uložený a pridaný do fakturácie.`);
- showView("billing");
- $("billingCompanyFilter").value=s.companyId;$("billingMonthFilter").value=s.period;$("billingYearFilter").value=s.period.slice(0,4);renderBilling()
 };
 $("refreshPreviousWork").onclick=()=>{
  const statement=getWorkStatement(false);

@@ -3901,7 +3901,6 @@ body.sitedesk-v3 #billing .billing-month-chip small{color:#647f91!important}
 body.work-focus-mode #workStatements .work-sheet td.work-desc-cell textarea:focus{
  height:76px!important;min-height:76px!important;background:#fff!important;box-shadow:0 6px 18px rgba(11,49,88,.18)!important;z-index:9!important
 }
-body.work-focus-mode #workStatements #saveAndBillWorkStatement{background:#1f8a59!important;border-color:#1f8a59!important;color:#fff!important}
 body.work-focus-mode #workStatements #addWorkAddendum{background:#b9780a!important;border-color:#b9780a!important;color:#fff!important}
 body.work-focus-mode #workStatements .work-invoice-side{
  display:grid!important;grid-template-columns:repeat(4,minmax(105px,1fr))!important;grid-auto-flow:column!important;
