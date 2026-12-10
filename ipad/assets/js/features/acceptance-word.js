@@ -210,12 +210,13 @@
       tableHeight(addenda, [20, 120, 40], style) + documentHeight + (compact ? 38 : 41);
   }
 
-  function secondPageHeight(columns, penalties, remarks, style) {
+  function secondPageHeight(result, columns, penalties, remarks, style) {
     const paired = columns.length === 2;
     const longestColumn = Math.max(...columns.map(column => column.reduce((sum, item) =>
       sum + textLines(item.textContent, paired ? 77 : 159, paired ? 14 : 15), 0)));
     const notes = Math.max(24, longestColumn * (paired ? 2.91 : 3.09) + 2.9);
-    return notes + tableHeight(penalties, [90, 90], style) + tableHeight(remarks, [34, 146], style, 11) + 88;
+    return tableHeight(result, [40, 140], style) + notes +
+      tableHeight(penalties, [90, 90], style) + tableHeight(remarks, [34, 146], style, 11) + 90.4;
   }
 
   class ProtocolLengthError extends Error {
@@ -241,13 +242,13 @@
         gap(spacing) + titleBlock(addendumTitle) + htmlTable(addenda, [20, 120, 40], { ...style, repeat: true }) +
         gap(spacing) + titleBlock(documentsTitle) + documentList(documents, compact);
     }
-    const [penalties, remarks, signatureTitle, signatureTable] = rest;
-    const columns = defectColumns(firstBlock);
-    const style = secondPageHeight(columns, penalties, remarks, {}) > 222 ? compactTable : {};
-    if (secondPageHeight(columns, penalties, remarks, style) > 222) {
+    const [defects, penalties, remarks, signatureTitle, signatureTable] = rest;
+    const columns = defectColumns(defects);
+    const style = secondPageHeight(firstBlock, columns, penalties, remarks, {}) > 222 ? compactTable : {};
+    if (secondPageHeight(firstBlock, columns, penalties, remarks, style) > 222) {
       throw new ProtocolLengthError("so závadami, pokutami a vyjadreniami");
     }
-    return heading + gap(4) + defectsBlock(firstBlock, columns) +
+    return heading + gap(4) + htmlTable(firstBlock, [40, 140], style) + gap(2.4) + defectsBlock(defects, columns) +
       gap(2.4) + htmlTable(penalties, [90, 90], style) +
       gap(2.4) + htmlTable(remarks, [34, 146], { ...style, height: 11 }) +
       gap(2.2) + titleBlock(signatureTitle) + gap(1) + signatures(signatureTable);
