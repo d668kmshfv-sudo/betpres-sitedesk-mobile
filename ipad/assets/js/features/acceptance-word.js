@@ -17,8 +17,8 @@
     return `<w:r><w:rPr>${format}</w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
   }
 
-  function paragraph(content, { align = "left", line = 185, before = 0, pageBreak = false, keepNext = false, spacer = false } = {}) {
-    const markSize = spacer ? 2 : 15;
+  function paragraph(content, { align = "left", line = 185, before = 0, pageBreak = false, keepNext = false, spacer = false, size = 15 } = {}) {
+    const markSize = spacer ? 2 : size;
     return `<w:p><w:pPr>${keepNext ? "<w:keepNext/>" : ""}${pageBreak ? "<w:pageBreakBefore/>" : ""}<w:spacing w:before="${before}" w:after="0" w:line="${line}" w:lineRule="${spacer ? "exact" : "atLeast"}"/><w:jc w:val="${align}"/><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="${markSize}"/><w:szCs w:val="${markSize}"/></w:rPr></w:pPr>${content || run("", { size: markSize })}</w:p>`;
   }
 
@@ -82,14 +82,14 @@
         const heading = cell.classList.contains("lbl") || cell.tagName === "TH";
         const vertical = cell.classList.contains("vertical");
         const align = cell.style.textAlign || (vertical || options.page ? "center" : "left");
-        const size = cell.classList.contains("main") ? 18 : options.page || cell.classList.contains("ap-check") ? 16 : 15;
+        const size = cell.classList.contains("main") ? 18 : options.page || cell.classList.contains("ap-check") ? 16 : options.size || 15;
         const content = options.page && column === 2
-          ? run("str.", { size: 16 }) + pageField("PAGE", options.page) + run("/", { size: 16 }) + pageField("NUMPAGES", options.pageCount || 2)
+          ? run("str.", { size: 16 }) + pageField("PAGE", options.page) + run("/", { size: 16 }) + pageField("NUMPAGES", 2)
           : inline(cell, { size, bold: heading || vertical });
         cells.push({
           span: cell.colSpan, vertical, merge: cell.rowSpan > 1 ? "restart" : "",
           shade: heading ? "F2F5F8" : vertical ? "F7F7F7" : "",
-          body: paragraph(content, { align })
+          body: paragraph(content, { align, line: options.line, size })
         });
         if (cell.rowSpan > 1) remaining[column] = cell.rowSpan - 1;
         column += cell.colSpan;
@@ -106,24 +106,66 @@
     }] }], { padding: [1.55, 1.8] });
   }
 
-  function documentList(element) {
-    const rows = [...element.querySelectorAll(".ap-docs tr")];
-    return table([16, 164], rows.map((row, index) => ({
-      height: Math.max(5, 34 / rows.length), cells: [
-        { merge: index ? "continue" : "restart", vertical: true, shade: "F7F7F7",
-          body: index ? "" : paragraph(run(element.firstElementChild.textContent, { bold: true }), { align: "center" }) },
-        { body: paragraph(inline(row.cells[0], {})) }
-      ]
-    })), { padding: [1.25, 1.6] });
+  function documentRows(element, compact) {
+    const rows = [...element.querySelectorAll(".ap-docs tr")].map(row => row.cells[0]);
+    const filled = rows.filter(cell => cell.textContent.trim());
+    if (!compact || !filled.length) return rows.map(cell => [cell]);
+    if (filled.length <= 4) return filled.map(cell => [cell]);
+    return Array.from({ length: Math.ceil(filled.length / 2) }, (_, index) => filled.slice(index * 2, index * 2 + 2));
   }
 
-  function defectsBlock(element) {
+  function documentList(element, compact) {
+    const rows = documentRows(element, compact);
+    const paired = rows.some(row => row.length === 2);
+    const size = compact ? 14 : 15;
+    return table(paired ? [16, 82, 82] : [16, 164], rows.map((row, index) => {
+      const data = (paired ? [row[0], row[1]] : row).map(cell => ({
+        body: paragraph(cell ? inline(cell, { size }) : "", { size, line: compact ? 165 : 185 })
+      }));
+      return { height: (compact ? 22 : 34) / rows.length, cells: [
+        { merge: index ? "continue" : "restart", vertical: true, shade: "F7F7F7",
+          body: index ? "" : paragraph(run(element.firstElementChild.textContent, { bold: true, size }), { align: "center", size }) },
+        ...data
+      ] };
+    }), { padding: [compact ? 0.65 : 1.25, 1.6] });
+  }
+
+  const textWidth = document.createElement("canvas").getContext("2d");
+  function textLines(text, width, size, bold = false) {
+    // Measure with a little room for rounding differences in desktop Word.
+    const limit = width * 96 / 25.4 * 0.94;
+    textWidth.font = `${bold ? "bold " : ""}${size / 2}pt Arial`;
+    let lines = 1, current = 0;
+    const space = textWidth.measureText(" ").width;
+    for (const word of text.trim().split(/\s+/)) {
+      let next = textWidth.measureText(word).width;
+      if (current && current + space + next > limit) { lines++; current = 0; }
+      while (next > limit) { lines++; next -= limit; }
+      current += (current ? space : 0) + next;
+    }
+    return lines;
+  }
+
+  function defectColumns(element) {
     const items = [...element.querySelector(".ap-defects").children];
-    const size = items.length > 14 ? 13 : 15;
-    return table([16, 164], [{ height: 49, split: true, cells: [
-      { vertical: true, shade: "F7F7F7", body: paragraph(run(element.firstElementChild.textContent, { bold: true }), { align: "center" }) },
-      { top: true, body: items.map(item => paragraph(inline(item, { size }), { line: 175 })).join("") }
-    ] }], { padding: [2.4, 2.8] });
+    if (items.length <= 8) return [items];
+    const lineCounts = items.map(item => textLines(item.textContent, 77, 14));
+    let remaining = lineCounts.reduce((sum, count) => sum + count, 0), used = 0, at = 0;
+    while (at < items.length - 1 && used < remaining) {
+      used += lineCounts[at];
+      remaining -= lineCounts[at++];
+    }
+    const single = items.reduce((sum, item) => sum + textLines(item.textContent, 159, 15), 0);
+    return Math.max(used, remaining) < single ? [items.slice(0, at), items.slice(at)] : [items];
+  }
+
+  function defectsBlock(element, columns) {
+    const twoColumns = columns.length === 2;
+    const size = twoColumns ? 14 : 15;
+    return table(twoColumns ? [16, 82, 82] : [16, 164], [{ height: 24, split: true, cells: [
+      { vertical: true, shade: "F7F7F7", body: paragraph(run(element.firstElementChild.textContent, { bold: true, size: 14 }), { align: "center", size: 14, line: 165 }) },
+      ...columns.map(column => ({ top: true, body: column.map(item => paragraph(inline(item, { size }), { size, line: twoColumns ? 165 : 175 })).join("") }))
+    ] }], { padding: [1.45, 2.5] });
   }
 
   function signatures(element) {
@@ -138,95 +180,83 @@
     return table([90, 90], [{ height: 52, cells }], { padding: [3, 3.5] });
   }
 
+  const compactTable = { size: 14, line: 165, padding: [0.65, 1.65] };
+
+  function tableHeight(source, widths, style, minimum = 0) {
+    const size = style.size || 15, line = (style.line || 185) / (1440 / 25.4);
+    const [vertical, horizontal] = style.padding || [1.2, 1.65];
+    return [...source.rows].reduce((height, row) => {
+      let column = 0;
+      const heights = [...row.cells].map(cell => {
+        const width = widths.slice(column, column + cell.colSpan).reduce((a, b) => a + b, 0);
+        column += cell.colSpan;
+        const bold = cell.classList.contains("lbl") || cell.tagName === "TH" || !!cell.querySelector("b");
+        return cell.rowSpan > 1 ? 0 : textLines(cell.textContent, width - 2 * horizontal, size, bold) * line;
+      });
+      return height + Math.max(minimum, Math.max(...heights) + 2 * vertical);
+    }, 0);
+  }
+
+  function firstPageHeight(parties, prices, addenda, documents, compact) {
+    const style = compact ? compactTable : {};
+    const rows = documentRows(documents, compact);
+    const width = rows.some(row => row.length === 2) ? 82 : 164;
+    const documentHeight = rows.reduce((height, row) => {
+      const lines = Math.max(...row.map(cell => textLines(cell.textContent, width - 3.2, compact ? 14 : 15)));
+      return height + Math.max((compact ? 22 : 34) / rows.length, lines * (compact ? 2.91 : 3.26) + (compact ? 1.3 : 2.5));
+    }, 0);
+    return tableHeight(parties, [60, 60, 60], style) +
+      tableHeight(prices, [40, 50, 40, 50], style) +
+      tableHeight(addenda, [20, 120, 40], style) + documentHeight + (compact ? 38 : 41);
+  }
+
+  function secondPageHeight(columns, penalties, remarks, style) {
+    const paired = columns.length === 2;
+    const longestColumn = Math.max(...columns.map(column => column.reduce((sum, item) =>
+      sum + textLines(item.textContent, paired ? 77 : 159, paired ? 14 : 15), 0)));
+    const notes = Math.max(24, longestColumn * (paired ? 2.91 : 3.09) + 2.9);
+    return notes + tableHeight(penalties, [90, 90], style) + tableHeight(remarks, [34, 146], style, 11) + 88;
+  }
+
+  class ProtocolLengthError extends Error {
+    constructor(section) {
+      super(`Text v časti ${section} je príliš dlhý na dve strany A4. Skráť text v protokole a spusti export znova.`);
+    }
+  }
+
   function pageContent(page, index) {
     const parts = [...page.querySelector(".ap-content").children];
     const [title, firstBlock, ...rest] = parts;
     const heading = htmlTable(title, [123, 35, 22], { page: index + 1, padding: [2, 2], border: 8 });
     if (index === 0) {
       const [prices, addendumTitle, addenda, documentsTitle, documents] = rest;
-      return heading + gap(3.2) + htmlTable(firstBlock, [60, 60, 60]) +
-        gap(2.4) + htmlTable(prices, [40, 50, 40, 50]) +
-        gap(2.4) + titleBlock(addendumTitle) + htmlTable(addenda, [20, 120, 40], { repeat: true }) +
-        gap(2.4) + titleBlock(documentsTitle) + documentList(documents);
+      const compact = needsDenseFirstPage(addenda, documents) || firstPageHeight(firstBlock, prices, addenda, documents, false) > 224;
+      if (compact && firstPageHeight(firstBlock, prices, addenda, documents, true) > 224) {
+        throw new ProtocolLengthError("s údajmi o zmluve, dodatkami a dokladmi");
+      }
+      const style = compact ? compactTable : {};
+      const spacing = compact ? 1.5 : 2.4;
+      return heading + gap(3.2) + htmlTable(firstBlock, [60, 60, 60], style) +
+        gap(spacing) + htmlTable(prices, [40, 50, 40, 50], style) +
+        gap(spacing) + titleBlock(addendumTitle) + htmlTable(addenda, [20, 120, 40], { ...style, repeat: true }) +
+        gap(spacing) + titleBlock(documentsTitle) + documentList(documents, compact);
     }
-    const [penalties, remarks, signatureTitle, signatureTable, footer] = rest;
-    return heading + gap(4) + defectsBlock(firstBlock) +
-      gap(2.4) + htmlTable(penalties, [90, 90]) +
-      gap(2.4) + htmlTable(remarks, [34, 146], { height: 11 }) +
-      gap(2.2) + titleBlock(signatureTitle) + gap(1) + signatures(signatureTable) +
-      paragraph(inline(footer, { size: 12, color: "666666" }), { before: mm(1) });
+    const [penalties, remarks, signatureTitle, signatureTable] = rest;
+    const columns = defectColumns(firstBlock);
+    const style = secondPageHeight(columns, penalties, remarks, {}) > 222 ? compactTable : {};
+    if (secondPageHeight(columns, penalties, remarks, style) > 222) {
+      throw new ProtocolLengthError("so závadami, pokutami a vyjadreniami");
+    }
+    return heading + gap(4) + defectsBlock(firstBlock, columns) +
+      gap(2.4) + htmlTable(penalties, [90, 90], style) +
+      gap(2.4) + htmlTable(remarks, [34, 146], { ...style, height: 11 }) +
+      gap(2.2) + titleBlock(signatureTitle) + gap(1) + signatures(signatureTable);
   }
 
-  function moveOverflow(pages) {
-    const groups = [];
-    const notice = "Ďalšie položky sú v samostatnej prílohe Word.";
-    const [first, second] = pages.map(page => [...page.querySelector(".ap-content").children]);
-    function limitRows(rows, heading, budget, lineWidth, format, destination, columns) {
-      const costs = rows.map(row => Math.max(1, Math.ceil(row.textContent.length / lineWidth)));
-      if (costs.reduce((sum, cost) => sum + cost, 0) <= budget) return;
-      let used = 0;
-      const cutoff = costs.findIndex(cost => (used += cost) >= budget);
-      const overflow = rows.slice(cutoff);
-      groups.push({ heading, entries: overflow.map(format) });
-      overflow.forEach(row => row.remove());
-      const row = destination.insertRow();
-      const cell = row.insertCell();
-      cell.colSpan = columns;
-      cell.textContent = notice;
-    }
-
-    const addenda = first[4];
-    limitRows([...addenda.rows].slice(1), "Dodatky k zmluve", 3, 80,
-      row => [...row.cells].map(cell => cell.textContent).join(" – "), addenda, 3);
-
-    const documents = first[6].querySelector(".ap-docs");
-    const docRows = [...documents.rows].filter(row => row.textContent.trim());
-    if (docRows.length > 4 || docRows.some(row => row.textContent.length > 115)) {
-      [...documents.rows].filter(row => !row.textContent.trim()).forEach(row => row.remove());
-    }
-    limitRows(docRows, "Odovzdané listinné doklady", 4, 115, row => row.textContent, documents, 1);
-
-    const defects = second[1].querySelector(".ap-defects");
-    const items = [...defects.children];
-    let lines = 0;
-    const costs = items.map(item => Math.max(1, Math.ceil(item.textContent.length / 105)));
-    if (costs.reduce((sum, cost) => sum + cost, 0) > 12) {
-      const cutoff = costs.findIndex(cost => (lines += cost) >= 12);
-      const overflow = items.slice(cutoff);
-      groups.push({ heading: "Zistené závady a nedorobky", entries: overflow.map(item => item.textContent) });
-      overflow.forEach(item => item.remove());
-      const note = defects.ownerDocument.createElement("div");
-      note.textContent = notice;
-      defects.append(note);
-    }
-
-    const boundedFields = [
-      [first[2].rows[1], "Predmet zmluvy o dielo", 180],
-      [second[2].rows[5], "Dôvod udelenia zmluvnej pokuty / zrážky", 150],
-      [second[2].rows[7], "Záručná lehota", 180],
-      [second[3].rows[0], "Vyjadrenie objednávateľa", 135],
-      [second[3].rows[1], "Vyjadrenie zhotoviteľa", 135]
-    ];
-    for (const [row, heading, maximum] of boundedFields) {
-      const cell = row.cells[row.cells.length - 1];
-      if (cell.textContent.length <= maximum) continue;
-      groups.push({ heading, entries: [cell.textContent] });
-      cell.textContent = "Úplné znenie je v samostatnej prílohe Word.";
-    }
-    return groups;
-  }
-
-  function appendixContent(pages, groups) {
-    const title = pages[0].querySelector(".ap-title").cloneNode(true);
-    title.querySelector(".main").textContent = "PRÍLOHA K PREBERACIEMU PROTOKOLU";
-    return htmlTable(title, [123, 35, 22], { page: 1, pageCount: 1, padding: [2, 2], border: 8 }) +
-      gap(3.2) + groups.map(({ heading, entries }) => {
-        const rows = [
-          { repeat: true, cells: [{ shade: "F2F5F8", body: paragraph(run(heading, { bold: true })) }] },
-          ...entries.map(text => ({ split: true, cells: [{ body: paragraph(run(text)) }] }))
-        ];
-        return table([180], rows) + gap(2.4);
-      }).join("");
+  function needsDenseFirstPage(addenda, documents) {
+    return addenda.rows.length > 4 ||
+      [...addenda.rows].some(row => row.cells[1].textContent.length > 105) ||
+      [...documents.querySelectorAll(".ap-docs tr")].filter(row => row.textContent.trim()).length > 4;
   }
 
   const headerHeight = 34, footerStart = 262, footerHeight = 30;
@@ -303,13 +333,11 @@
     return `${xml}<Relationships xmlns="${packageNs}/relationships"><Relationship Id="${id}" Type="${office}/${type}" Target="${target}"/></Relationships>`;
   }
 
-  async function createDocx(record, appendix) {
+  async function createDocx(record) {
     const template = new DOMParser().parseFromString(acceptancePrintHtml(record, { fullLists: true }), "text/html");
-    const letterhead = await loadLetterhead(template.querySelector(".ap-bg").getAttribute("src"));
     const pages = [...template.querySelectorAll(".ap-page")];
-    const overflow = moveOverflow(pages);
-    const content = appendix ? brandedPage(appendixContent(pages, overflow), 0)
-      : pages.map((page, index) => brandedPage(pageContent(page, index), index)).join(gap(0.35, true));
+    const content = pages.map((page, index) => brandedPage(pageContent(page, index), index)).join(gap(0.35, true));
+    const letterhead = await loadLetterhead(template.querySelector(".ap-bg").getAttribute("src"));
     const zip = new JSZip();
     zip.file("[Content_Types].xml", `${xml}<Types xmlns="${packageNs}/content-types">
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -329,8 +357,7 @@
       <w:sectPr><w:pgSz w:w="${mm(210)}" w:h="${mm(297)}"/>
       <w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>
     </w:body></w:document>`);
-    const blob = await zip.generateAsync({ type: "blob", mimeType: docxType, compression: "DEFLATE" });
-    return { blob, hasAppendix: overflow.length > 0 };
+    return zip.generateAsync({ type: "blob", mimeType: docxType, compression: "DEFLATE" });
   }
 
   document.addEventListener("click", async event => {
@@ -340,24 +367,15 @@
     if (!record) return;
     button.disabled = true;
     try {
-      const appendix = button.hasAttribute("data-acceptance-appendix");
       const reference = String(record.protocolNo || record.contractNo || record.date || "")
         .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-      const label = appendix ? "Priloha-preberacieho-protokolu" : "Preberaci-protokol";
-      const name = reference ? `${label}-${reference}.docx` : `${label}.docx`;
-      const result = await createDocx(record, appendix);
-      downloadWorkBlob(result.blob, name);
-      if (!appendix && result.hasAppendix && !button.parentElement?.querySelector("[data-acceptance-appendix]")) {
-        const appendixButton = document.createElement("button");
-        appendixButton.type = "button";
-        appendixButton.className = "ghost";
-        appendixButton.textContent = "Príloha Word";
-        appendixButton.dataset.wordAcceptance = record.id;
-        appendixButton.dataset.acceptanceAppendix = "";
-        button.after(appendixButton);
-        toast("Ďalšie položky stiahneš cez Príloha Word.");
-      }
+      const name = reference ? `Preberaci-protokol-${reference}.docx` : "Preberaci-protokol.docx";
+      downloadWorkBlob(await createDocx(record), name);
     } catch (error) {
+      if (error instanceof ProtocolLengthError) {
+        alert(error.message);
+        return;
+      }
       console.error("Acceptance Word export failed", error);
       alert("Export do Wordu sa nepodaril. Skús ho spustiť znova.");
     } finally {

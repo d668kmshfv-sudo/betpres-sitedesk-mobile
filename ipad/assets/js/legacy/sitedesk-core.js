@@ -8925,7 +8925,6 @@ openAcceptance=function(id="",prefillCompanyId=""){
  acceptanceSetValue("acceptanceInvoicedAmount",String(x?.invoicedPrice??"").trim()||acceptanceBilledAmount(state.selectedProjectId,selectedCompanyId));
  const wordButton=$("acceptanceWordButton");
  if(wordButton){
-  wordButton.parentElement.querySelector("[data-acceptance-appendix]")?.remove();
   wordButton.dataset.wordAcceptance=x?.id||"";
   wordButton.hidden=!x;
  }
