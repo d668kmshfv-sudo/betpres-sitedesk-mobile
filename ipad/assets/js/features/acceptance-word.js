@@ -369,7 +369,10 @@
     try {
       const reference = String(record.protocolNo || record.contractNo || record.date || "")
         .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-      const name = reference ? `Preberaci-protokol-${reference}.docx` : "Preberaci-protokol.docx";
+      const contractor = String(company(record.companyId)?.name || "")
+        .replace(/[<>:"/\\|?*\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim().replace(/[. ]+$/g, "");
+      const protocol = reference ? `Preberaci-protokol-${reference}` : "Preberaci-protokol";
+      const name = contractor ? `${protocol} - ${contractor}.docx` : `${protocol}.docx`;
       downloadWorkBlob(await createDocx(record), name);
     } catch (error) {
       if (error instanceof ProtocolLengthError) {
