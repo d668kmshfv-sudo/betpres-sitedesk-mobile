@@ -41,17 +41,6 @@
     return presentCount(rows,day)
   }
   function setText(selector,value){const node=document.querySelector(selector);if(node)node.textContent=String(value)}
-  function ensureCompanyManageButtons(){
-    if(selectedCategory!=="companies")return;
-    for(const card of list.querySelectorAll(".mobile-worker-card:not(.is-automatic)")){
-      if(card.querySelector("[data-mobile-worker-remove-company]"))continue;
-      const button=document.createElement("button");
-      button.type="button";button.className="mobile-worker-remove-company";button.textContent="Odobrať";
-      button.dataset.mobileWorkerRemoveCompany=card.dataset.mobileWorkerCard||"";
-      button.setAttribute("aria-label",`Odobrať ${card.querySelector(".mobile-worker-company strong")?.textContent||"firmu"} z mesiaca ${activeMonth()}`);
-      card.querySelector(".mobile-worker-company")?.append(button)
-    }
-  }
   function updateHome(day=selectedDay){
     const date=dayDate(day),companies=companiesSheet(),companyTotal=categoryTotal("companies",day),betpresRows=betpresTimesheet(activeMonth(),true).rows,betpres=betpresRows.length;
     if(byId("mobileWorkerMonth")?.value!==activeMonth())byId("mobileWorkerMonth").value=activeMonth();
@@ -59,7 +48,6 @@
     setText('[data-mobile-worker-mode-count="companies"]',companies.rows.filter(row=>!isBetpresWorkerRow(row)&&Number(row.values?.[day])>0).length);setText('[data-mobile-worker-mode-count="betpres"]',betpres);setText('#mobileWorkerTypeSummary',`R ${betpresRows.filter(row=>betpresWorkerType(row.workerType)==="R").length} · THP ${betpresRows.filter(row=>betpresWorkerType(row.workerType)==="THP").length} · hodiny po dňoch`)
   }
   function updateSummary(){
-    ensureCompanyManageButtons();
     const total=categoryTotal(),rows=modeRows(),filled=selectedCategory==="companyHours"?rows.reduce((sum,row)=>sum+companyHourWorkers(row).filter(worker=>attendanceHours(worker.values?.[selectedDay])>0).length,0):selectedCategory==="companyTimesheets"?Number(total>0):selectedCategory==="companies"?rows.filter(row=>!isBetpresWorkerRow(row)&&Number(row.values?.[selectedDay])>0).length:presentCount(rows);
     byId("mobileWorkerDayTotal").textContent=selectedCategory==="companyHours"?(formatWorkHoursCell(total)||"0"):String(total);byId("mobileWorkerSummaryLabel").textContent=categoryCopy[selectedCategory].summary;
     byId("mobileWorkerDayFilled").textContent=selectedCategory==="companies"?`${filled} firiem vyplnených`:selectedCategory==="companyTimesheets"?`${total} mien s dochádzkou`:selectedCategory==="companyHours"?`${filled} pracovníkov s hodinami`:`${filled} pracovníkov prítomných`;updateHome()
@@ -70,7 +58,28 @@
     return `<article class="mobile-worker-card mobile-worker-attendance-card ${active?"has-value":""}" data-mobile-worker-card="${esc(row.id)}"><div class="mobile-worker-company"><div class="mobile-worker-person-row"><input class="mobile-worker-name-input" type="text" autocomplete="name" enterkeyhint="next" value="${esc(row.name||"")}" placeholder="Meno a priezvisko" data-mobile-worker-employee-name="${esc(row.id)}" data-mobile-worker-employee-mode="${mode}" aria-label="Meno pracovníka">${typeSelect}</div><small>${esc(row.position||categoryCopy[mode].label)}</small></div><div class="mobile-worker-attendance-input"><div class="mobile-worker-hour-stepper"><button type="button" data-mobile-worker-hour-step="-1" data-mobile-worker-hour-attendance="${esc(row.id)}" data-mobile-worker-hour-mode="${mode}" aria-label="Odobrať hodinu">−</button><input type="text" inputmode="decimal" maxlength="7" enterkeyhint="next" value="${esc(value)}" data-mobile-worker-attendance="${esc(row.id)}" data-mobile-worker-attendance-mode="${mode}" aria-label="Dochádzka ${esc(row.name||"")}"><button type="button" class="mobile-worker-hour-plus" data-mobile-worker-hour-step="1" data-mobile-worker-hour-attendance="${esc(row.id)}" data-mobile-worker-hour-mode="${mode}" aria-label="Pridať hodinu">+</button></div><small>${mode==="thp"?"hodiny + nadčas":"odpracované hodiny"}</small></div><div class="mobile-worker-code-row" aria-label="Rýchla voľba neprítomnosti">${["P","N","D"].map(code=>`<button type="button" data-mobile-worker-code="${code}" data-mobile-worker-attendance="${esc(row.id)}" data-mobile-worker-attendance-mode="${mode}" class="${attendanceCode(row.values?.[selectedDay])===code?"active":""}">${code}</button>`).join("")}</div></article>`
   }
   function renderBetpresDay(){const rows=modeRows("betpres");return["R","THP"].map(type=>{const group=rows.filter(row=>betpresWorkerType(row.workerType)===type);return group.length?`<div class="mobile-worker-type-heading">${type} · ${group.length}</div>${group.map(row=>attendanceCard(row,"betpres")).join("")}`:""}).join("")}
-  function renderCompanies(){return companiesSheet().rows.map(row=>{const automatic=isBetpresWorkerRow(row),value=Math.max(0,Number(row.values?.[selectedDay])||0),custom=workerRowCustomLabel(row);return `<article class="mobile-worker-card ${automatic?"is-automatic":""} ${value>0?"has-value":""}" data-mobile-worker-card="${esc(row.id)}"><div class="mobile-worker-company"><strong>${esc(workerRowMainLabel(row))}</strong>${custom?`<small>${esc(custom)}</small>`:""}${automatic?"<span>Automaticky z dochádzky BETPRES a THP</span>":""}</div>${automatic?`<output class="mobile-worker-auto-value">${value}</output>`:`<div class="mobile-worker-stepper"><button type="button" data-mobile-worker-step="-1" data-mobile-worker-row="${esc(row.id)}" aria-label="Odobrať pracovníka">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${value}" data-mobile-worker-count="${esc(row.id)}" aria-label="Počet pracovníkov firmy ${esc(workerRowMainLabel(row))}"><button type="button" class="mobile-worker-plus" data-mobile-worker-step="1" data-mobile-worker-row="${esc(row.id)}" aria-label="Pridať pracovníka">+</button></div>`}</article>`}).join("")}
+  function renderCompanies(){
+    const month=activeMonth();
+    return companiesSheet().rows.map(row=>{
+      const automatic=isBetpresWorkerRow(row),value=Math.max(0,Number(row.values?.[selectedDay])||0);
+      const name=esc(workerRowMainLabel(row)),alias=workerRowCustomLabel(row),id=esc(row.id);
+      const controls=automatic?`<output class="mobile-worker-auto-value">${value}</output>`:`
+        <div class="mobile-worker-stepper">
+          <button type="button" data-mobile-worker-step="-1" data-mobile-worker-row="${id}" aria-label="Odobrať pracovníka">−</button>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="${value}" data-mobile-worker-count="${id}" aria-label="Počet pracovníkov firmy ${name}">
+          <button type="button" class="mobile-worker-plus" data-mobile-worker-step="1" data-mobile-worker-row="${id}" aria-label="Pridať pracovníka">+</button>
+        </div>
+        <button type="button" class="mobile-worker-remove-company" data-mobile-worker-remove-company="${id}" aria-label="Odobrať ${name} z mesiaca ${esc(month)}">Odobrať</button>`;
+      return `<article class="mobile-worker-card mobile-worker-company-card ${automatic?"is-automatic":""} ${value>0?"has-value":""}" data-mobile-worker-card="${id}">
+        <div class="mobile-worker-company">
+          <strong>${name}</strong>
+          ${alias?`<small>${esc(alias)}</small>`:""}
+          ${automatic?"<span>Automaticky z dochádzky BETPRES a THP</span>":""}
+        </div>
+        ${controls}
+      </article>`
+    }).join("")
+  }
   function renderCompanyHours(){return modeRows("companyHours").map(row=>{const workers=companyHourWorkers(row);return `<section class="mobile-worker-company-hours-group"><header><div><strong>${esc(companyHourRowName(row))}</strong><small>${workers.length} pracovníkov</small></div><button type="button" class="ghost" data-mobile-worker-add-hour-name="${esc(row.id)}">+ Meno</button></header>${workers.map(worker=>{const value=formatWorkHoursPlus(worker.values?.[selectedDay]),active=attendanceHours(value)>0;return `<article class="mobile-worker-card mobile-worker-hour-card ${active?"has-value":""}"><div class="mobile-worker-company"><input class="mobile-worker-name-input" type="text" autocomplete="name" enterkeyhint="next" value="${esc(worker.name||"")}" placeholder="Meno a priezvisko" data-mobile-worker-hour-name="${esc(worker.id)}" data-mobile-worker-hour-name-row="${esc(row.id)}" aria-label="Meno pracovníka firmy ${esc(companyHourRowName(row))}"><small>${esc(companyHourRowName(row))}</small></div><div class="mobile-worker-attendance-input"><div class="mobile-worker-hour-stepper"><button type="button" data-mobile-worker-hour-step="-1" data-mobile-worker-hour-company-row="${esc(row.id)}" data-mobile-worker-hour-company-worker="${esc(worker.id)}" aria-label="Odobrať hodinu">−</button><input type="text" inputmode="decimal" maxlength="5" enterkeyhint="next" value="${esc(value)}" data-mobile-worker-hour-row="${esc(row.id)}" data-mobile-worker-hour-worker="${esc(worker.id)}" aria-label="Hodiny ${esc(worker.name||"")}"><button type="button" class="mobile-worker-hour-plus" data-mobile-worker-hour-step="1" data-mobile-worker-hour-company-row="${esc(row.id)}" data-mobile-worker-hour-company-worker="${esc(worker.id)}" aria-label="Pridať hodinu">+</button></div><small>odpracované hodiny</small></div></article>`}).join("")}</section>`}).join("")}
   function renderCompanyTimesheetDay(){
     const rows=modeRows("companyTimesheets");

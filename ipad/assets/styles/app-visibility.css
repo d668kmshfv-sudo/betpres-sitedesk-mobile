@@ -56,12 +56,71 @@
   body.sitedesk-v3 .page-title { border-color: #526577; }
 }
 
-/* The company name and its alias need enough vertical space in the worker grid. */
+/* Keep the company identity readable when the worker calendar is scrolled. */
 @media (min-width: 801px) {
-  body.workers-focus-mode #workers #workerCompaniesPanel .worker-table tbody td { height: 34px !important; min-height: 34px !important; }
-  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-cell { height: 32px !important; min-height: 32px !important; overflow: visible !important; }
-  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-names { grid-template-rows: 15px 12px !important; align-content: center !important; }
-  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-main { font-size: 12px !important; line-height: 15px !important; }
-  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-alias { font-size: 9px !important; line-height: 12px !important; }
-  body.workers-focus-mode #workers #workerCompaniesPanel .worker-table input { height: 30px !important; min-height: 30px !important; font-size: 11px !important; }
+  body.workers-focus-mode #workers #workerCompaniesPanel {
+    --worker-company-width: clamp(18rem, 24vw, 22rem);
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-table .company-col {
+    width: var(--worker-company-width) !important;
+    min-width: var(--worker-company-width) !important;
+    max-width: var(--worker-company-width) !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-table thead th.company-col {
+    background: var(--betpres-worker-accent, #0a5b91) !important;
+    color: var(--betpres-worker-on, #fff) !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-table tbody td {
+    height: 2.5rem !important;
+    min-height: 2.5rem !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-cell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    height: auto !important;
+    min-height: 2.35rem !important;
+    padding: 0.3rem 0.5rem !important;
+    overflow: visible !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-names {
+    display: grid !important;
+    grid-template-rows: none !important;
+    align-content: center !important;
+    gap: 0.1rem;
+    min-width: 0 !important;
+    overflow: visible;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-main,
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-alias {
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere !important;
+    text-overflow: clip !important;
+    letter-spacing: normal !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-main {
+    font-size: 0.9375rem !important;
+    line-height: 1.28 !important;
+    font-weight: 750 !important;
+    color: #142a40 !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-alias {
+    margin: 0 !important;
+    font-size: 0.8125rem !important;
+    line-height: 1.28 !important;
+    font-style: normal !important;
+    font-weight: 600 !important;
+    color: #40566b !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-company-cell button {
+    position: static !important;
+    transform: none !important;
+  }
+  body.workers-focus-mode #workers #workerCompaniesPanel .worker-table input {
+    height: 30px !important;
+    min-height: 30px !important;
+    font-size: 11px !important;
+  }
 }

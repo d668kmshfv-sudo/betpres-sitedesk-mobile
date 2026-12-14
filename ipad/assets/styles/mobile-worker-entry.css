@@ -144,3 +144,49 @@ body.sitedesk-v3 .mobile-worker-stepper input.did-change{animation:mobileWorkerN
 }
 @media(prefers-reduced-motion:reduce){body.sitedesk-v3 .mobile-worker-stepper input.did-change{animation:none!important}#mobileWorkerDayModal .mobile-worker-hour-stepper button:active{scale:1!important}}
 @media print{#openMobileWorkerDay,.mobile-worker-day-card{display:none!important}}
+
+/* Give the company name the full card width on phones. */
+#mobileWorkerDayModal .mobile-worker-company-card {
+  grid-template-areas: "identity controls" "remove controls";
+  row-gap: 0.4rem;
+}
+#mobileWorkerDayModal .mobile-worker-company-card.is-automatic {
+  grid-template-areas: "identity controls";
+}
+#mobileWorkerDayModal .mobile-worker-company-card .mobile-worker-company { grid-area: identity; }
+#mobileWorkerDayModal .mobile-worker-company-card .mobile-worker-stepper,
+#mobileWorkerDayModal .mobile-worker-company-card .mobile-worker-auto-value {
+  grid-area: controls;
+  justify-self: end;
+}
+#mobileWorkerDayModal .mobile-worker-company-card .mobile-worker-company strong {
+  color: #142a40;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.32;
+  letter-spacing: normal;
+}
+#mobileWorkerDayModal .mobile-worker-company-card .mobile-worker-company small {
+  color: #40566b;
+  font-size: 0.8125rem;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+#mobileWorkerDayModal .mobile-worker-company-card .mobile-worker-remove-company {
+  grid-area: remove;
+  justify-self: start;
+  margin-top: 0;
+  min-height: 44px !important;
+}
+@media (max-width: 600px) {
+  #mobileWorkerDayModal .mobile-worker-company-card:not(.is-automatic) {
+    grid-template-areas: "identity identity" "remove controls";
+    gap: 0.6rem;
+  }
+}
+@media (max-width: 300px) {
+  #mobileWorkerDayModal .mobile-worker-company-card:not(.is-automatic) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identity" "controls" "remove";
+  }
+}
