@@ -207,6 +207,9 @@ showView=function(view){
  if(view==='billing')render()
 }
 sidebar.addEventListener('click',()=>{tab=0;selected=null;advanced=false;search=''},true)
+for(const form of ['billingForm','assignCompanyForm','assignmentAddendumForm']){
+ id(form)?.addEventListener('submit',()=>queueMicrotask(render))
+}
 new MutationObserver(render).observe(id('billingTable'),{childList:true})
 render()
 })()

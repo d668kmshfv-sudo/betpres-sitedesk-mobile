@@ -3,9 +3,9 @@
 'use strict'
 const demo=document.currentScript.hasAttribute('data-preview')
 const label=(f,i)=>'B'+f+'.'+String((f-2)*15+i).padStart(2,'0')
-const units=[2,3,4].flatMap(f=>Array.from({length:15},(_,j)=>label(f,j+1)))
+const units=[2,3,4,5].flatMap(f=>Array.from({length:f===5?13:15},(_,j)=>label(f,j+1)))
 function unit(s){
- const m=String(s||'').toUpperCase().match(/(?:^|[^A-Z0-9])B\s*([234])\s*[.,-]\s*(\d{1,2})(?!\d)/)
+ const m=String(s||'').toUpperCase().match(/(?:^|[^A-Z0-9])B\s*([2345])\s*[.,-]\s*(\d{1,2})(?!\d)/)
  const u=m?'B'+m[1]+'.'+m[2].padStart(2,'0'):''
  return units.includes(u)?u:''
 }
@@ -24,6 +24,7 @@ function mount(parent,app){
  .stage{position:relative;background:linear-gradient(#ecf2fa,#fafcff);border-radius:14px;overflow:hidden}
  canvas{display:block;cursor:grab;width:100%;height:clamp(265px,36vh,430px);touch-action:none}canvas:active{cursor:grabbing}
  .stage button{position:absolute;right:9px;top:9px;background:white;font-size:18px}
+ #floors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:4px}#floors button{padding:9px 0;min-height:42px;font-size:13px}
  .units{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.units button{padding:7px 1px;display:grid;align-content:center;gap:2px}
  .units span{font-size:11px}.warn{color:#ab420b;background:#ffeddd}.list{max-height:62vh;overflow:auto}
  .issue{display:grid;text-align:left;width:100%;gap:6px;padding:13px 3px;border-top:1px solid #e1e7ef;background:transparent;border-radius:0;white-space:normal;overflow-wrap:anywhere;font-size:14px}
@@ -240,11 +241,11 @@ function mount(parent,app){
  a.push([v,u,col,0,l])
  }
  }
- if(!units.every(x=>seen.has(x)))throw Error()
+ if(!units.every(x=>x.startsWith("B5.")||seen.has(x)))throw Error()
  return a
  }
- function show(g){geometry=g;detailed=true;source.textContent='Medická · objekt B · GLB · výber 2.–4. NP';draw()}
- source.textContent='Medická · objekt B · exteriér · výber 2.–4. NP'
+ function show(g){geometry=g;detailed=true;source.textContent='Medická · objekt B · GLB · výber 2.–5. NP';draw()}
+ source.textContent='Medická · objekt B · exteriér · výber 2.–5. NP'
  const input=q('input')
  input.onchange=async()=>{const file=input.files[0];if(!file)return
  try{if(file.size>12000000)throw Error();const buf=await file.arrayBuffer();show(parse(buf));cache(buf)}catch{alert('Vyber súbor Medicka_Objekt_B.glb. Pôvodný pohľad zostal zachovaný.')}input.value=''}
@@ -293,7 +294,7 @@ function mount(parent,app){
  }
  for(const [p,u,color] of faces)raster(p,color,u)
  ctx.putImageData(pixels,0,0)
- if(f)points.forEach(([x,z],i)=>{
+ if(f&&f!==5)points.forEach(([x,z],i)=>{
  let u=label(f,i+1),[px,py]=project([x,3*f+.3,z])
  ctx.beginPath();ctx.arc(px,py,w<460?9:12,0,2*Math.PI);ctx.fillStyle=chosen===u?'#125bd6':markers[u]?'#bc490c':'#233e59';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.3;ctx.stroke()
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='white';ctx.font='bold '+(w<460?10:12)+'px system-ui';ctx.fillText(u.slice(-2),px,py)
@@ -316,7 +317,7 @@ function mount(parent,app){
  for(let k=hit.length-1;k>=0;k--){const [p,u]=hit[k];let inside=false
  for(let i=0,j=p.length-1;i<p.length;j=i++){const [xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside}
  if(inside){pick(u);return}}
- const result=pickPixel?.(x,y);if(result)pick(result)
+ const result=pickPixel?.(x,y);if(result&&units.includes(result)&&(!f||+result[1]===f))pick(result)
  }
  function dataRows(){return app.rows().filter(x=>x.type!=='Porušenie BOZP'&&unit(x.location))}
  function signature(rows){return JSON.stringify(rows.map(x=>[x.id,x.location,x.status,x.dueDate,x.companyId,x.description,app.company(x.companyId)]))}
@@ -324,8 +325,10 @@ function mount(parent,app){
  const all=dataRows()
  revision=signature(all);markers={}
  for(const x of all)if(!app.closed(x)){const key=unit(x.location);markers[key]=(markers[key]||0)+1}
- q('#floors').replaceChildren(...[0,2,3,4].map(l=>button(l?l+'. NP':'Celok',()=>{f=l;chosen='';firm='';reset();refresh()},f===l?'on':'')))
- q('details').open=!!f&&!chosen
+ q('#floors').replaceChildren(...[0,2,3,4,5].map(l=>button(l?l+'. NP':'Celok',()=>{f=l;chosen='';firm='';reset();refresh()},f===l?'on':'')))
+ q('.stage').hidden=f===5
+ q('.hint').textContent=f===5?'5. NP · 13 apartmánov. Vyber číslo bytu. Oranžová označuje otvorené vady.':'Potiahni na otočenie alebo ťukni na byt. Na 5. NP vyber byt podľa čísla.'
+ q('details').open=f===5||!!f&&!chosen
  q('.units').replaceChildren(...units.filter(u=>!f||+u[1]===f).map(u=>{
  const b=button(u,()=>pick(u),chosen===u?'on':markers[u]?'warn':'')
  if(markers[u]){let n=document.createElement('span');n.textContent=markers[u]+' otv.';b.append(n)}
@@ -336,7 +339,7 @@ function mount(parent,app){
  if(!options.has(firm))firm=''
  q('select').replaceChildren(new Option('Všetky firmy',''),...Array.from(options,([id,t])=>new Option(t,id)))
  q('select').value=firm
- q('#scope').textContent=chosen||(f?f+'. NP':'Byty 2.–4. NP')
+ q('#scope').textContent=chosen||(f?f+'. NP':'Byty 2.–5. NP')
  q('#all').hidden=!chosen;q('#add').disabled=!chosen
  q('#plan').hidden=!app.plan||!f
  q('#all').parentElement.style.display=chosen||app.plan&&f?'flex':'none'
