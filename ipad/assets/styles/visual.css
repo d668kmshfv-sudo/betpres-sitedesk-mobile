@@ -163,3 +163,14 @@ html body #defects.dvSelecting .defect-row{grid-template-columns:24px minmax(0,1
 #defects.dvReady .defect-company-head button{width:auto!important}
 }
 }
+@media screen and (max-width: 950px){
+html body #defectModal:not(.hidden){position:fixed!important;inset:var(--dk-y,0px) 0 auto 0!important;height:var(--dk-h,100dvh)!important;max-height:none!important;width:100%!important;padding:0!important;align-items:end!important;overflow:hidden!important;box-sizing:border-box!important;transition:none!important}
+html body #defectModal .modal-card.wide{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;max-height:100%!important;min-height:0!important;overflow:auto!important;overscroll-behavior:contain;scroll-behavior:auto!important;margin:0!important;transform:none!important;animation:none!important;transition:none!important;padding:14px 14px calc(22px + env(safe-area-inset-bottom))!important}
+html body #defectModal #defectForm{display:grid!important;grid-template-columns:minmax(0,1fr)!important;overflow:visible!important;max-height:none!important;height:auto!important;min-width:0!important;width:100%!important;gap:14px!important}
+html body #defectModal #defectForm>*{grid-column:1/-1!important;min-width:0!important;max-width:100%!important}
+html body #defectModal #defectForm :is(input:not([type=hidden]),textarea,select){font-size:17px!important;color:var(--sd-ink)!important;-webkit-text-fill-color:var(--sd-ink)!important;caret-color:var(--sd-link)!important;width:100%!important;box-sizing:border-box!important;min-width:0!important}
+html body #defectModal #defectForm :is(input,textarea)::placeholder{-webkit-text-fill-color:var(--sd-muted)!important;opacity:.72}
+html body #defectModal :is(.modal-head,.modal-actions){position:static!important;transform:none!important;padding:10px 0!important;width:100%!important;flex-wrap:wrap!important}
+html body #defectModal[data-dk-typing] .modal-card.wide{height:100%!important;scroll-padding-block:20%;padding-block:var(--dk-pad,110px)!important}
+html body #defectModal[data-dk-typing] #defectDescription{min-height:82px!important;height:clamp(82px,calc(var(--dk-h,400px) * .32),155px)!important;overflow-y:auto!important}
+}

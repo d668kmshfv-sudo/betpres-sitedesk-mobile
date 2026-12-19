@@ -137,3 +137,38 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sidebar.classList.c
  }
  root.classList.add('dvReady');sync()
 })()
+
+;(()=>{
+ const modal=document.getElementById('defectModal'),card=modal?.querySelector('.modal-card')
+ if(!card)return
+ const vv=window.visualViewport,mq=matchMedia('(max-width:950px)')
+ let frame,timers=[]
+ function position(){
+  const field=document.activeElement
+  const typing=mq.matches&&!modal.classList.contains('hidden')&&modal.contains(field)&&field.matches('textarea,input:not([type=date],[type=file],[type=hidden],[type=checkbox])')
+  const h=vv?.height||innerHeight,top=vv?.offsetTop||0
+  modal.toggleAttribute('data-dk-typing',typing)
+  modal.style.setProperty('--dk-h',h+'px')
+  modal.style.setProperty('--dk-y',top+'px')
+  modal.style.setProperty('--dk-pad',Math.round(h*.38)+'px')
+  if(!typing)return
+  const r=field.getBoundingClientRect(),box=card.getBoundingClientRect()
+  const lo=Math.max(box.top,top),hi=Math.min(box.bottom,top+h)
+  if(hi>lo)card.scrollTop+=r.top+r.height/2-(lo+(hi-lo)*.51)
+ }
+ function queue(){cancelAnimationFrame(frame);frame=requestAnimationFrame(position)}
+ function settle(){timers.forEach(clearTimeout);queue();timers=[100,330,600].map(ms=>setTimeout(queue,ms))}
+ modal.addEventListener('focusin',settle)
+ modal.addEventListener('focusout',settle)
+ modal.addEventListener('input',queue)
+ vv?.addEventListener('scroll',queue,{passive:true})
+ vv?.addEventListener('resize',queue,{passive:true})
+ window.addEventListener('resize',queue,{passive:true})
+ new MutationObserver(records=>{
+  if(records.some(r=>r.oldValue?.split(' ').includes('hidden')!==modal.classList.contains('hidden'))){
+   if(!modal.classList.contains('hidden'))card.scrollTop=0
+   settle()
+  }
+ }).observe(modal,{attributes:true,attributeFilter:['class'],attributeOldValue:true})
+ queue()
+})()
