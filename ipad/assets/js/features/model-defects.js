@@ -31,39 +31,78 @@ function mount(parent,app){
  .file{font-size:12px;display:inline-flex;align-items:center}.foot{margin-top:12px}.foot small{flex:1}
  select{width:100%;appearance:auto;margin:10px 0;font-size:16px;font-weight:400}.empty{padding:20px 4px;color:#60728a}
  @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}section{padding:12px}canvas{height:228px}.list{max-height:none}button{padding:9px;font-size:13px}.units button{font-size:12px}.bar{gap:8px}}
+ summary{cursor:pointer;color:#125bd6;font-weight:600;padding:12px 0}
+ .stage button{width:38px;min-height:38px;box-shadow:0 2px 6px #16365314;padding:0}
+ #plus,#minus{top:auto;bottom:8px}#plus{right:52px}
+ canvas{filter:drop-shadow(0 10px 6px #20354a26)}
+ .stage{background:radial-gradient(ellipse at 50% 70%,#d1dce7,transparent 58%),linear-gradient(#e7eff8,#f8fbff)}
  @media print{:host{display:none!important}}
  </style><div class="grid"><section><div class="bar"><h2>Objekt B</h2><div id="floors" class="flex"></div></div>
- <div class="stage"><canvas aria-label="Otočný 3D model objektu B"></canvas><button id="reset" title="Obnoviť pohľad">↺</button></div>
- <p class="hint">Potiahni pre otočenie. Vyber byt v modeli alebo podľa čísla. Oranžová označuje otvorené vady.</p>
- <div class="units"></div><div class="flex foot"><small id="source"></small><label class="file">Načítať GLB<input type="file" accept=".glb" hidden></label></div></section>
+ <div class="stage"><canvas aria-label="Otočný 3D model objektu B"></canvas><button id="reset" title="Obnoviť pohľad">↺</button><button id="plus" title="Priblížiť">+</button><button id="minus" title="Oddialiť">−</button></div>
+ <p class="hint">Potiahni na otočenie alebo ťukni na byt. Oranžová označuje otvorené vady.</p>
+ <details><summary>Vybrať byt podľa čísla</summary><div class="units"></div></details><div class="flex foot"><small id="source"></small><label class="file">Načítať GLB<input type="file" accept=".glb" hidden></label></div></section>
  <section id="detail"><div class="bar"><h2 id="scope"></h2><button class="primary" id="add">＋ Pridať vadu</button></div><div class="bar"><button id="all">Celé podlažie</button><button id="plan">Pôdorys</button></div>
  <div class="flex" id="filters"></div><select aria-label="Filtrovať podľa firmy"></select><div class="list"></div></section></div>`
- let f=2,chosen='',filter='open',firm='',angle=-.29,tilt=.57,hit=[],pickPixel=null,markers={},geometry=[],detailed=false,revision='',drag=null,raf=0,stopped=false
+ let f=0,zoom=1,chosen='',filter='open',firm='',angle=-.46,tilt=.33,hit=[],pickPixel=null,markers={},geometry=[],detailed=false,revision='',drag=null,raf=0,stopped=false
  const canvas=q('canvas'),ctx=canvas.getContext('2d'),source=q('#source')
  function button(t,action,cl=''){const b=document.createElement('button');b.type='button';b.textContent=t;b.className=cl;b.onclick=action;return b}
  const points=[[8,6],[16,6],[24,6],[24,0],[24,-6],[16,-6],[8,-6],[0,-6],[-8,-6],[-16,-6],[-24,-6],[-24,0],[-24,6],[-16,6],[-8,6]]
  function schematic(){
- const a=[]
- function box(x,y,z,w,h,d,id,color){
- const v=Array.from({length:8},(_,k)=>[x+(k&1?w:-w)/2,y+(k&2?h:0),z+(k&4?d:-d)/2])
- ;[[0,1,3,2],[5,4,6,7],[0,2,6,4],[1,5,7,3],[2,3,7,6]].forEach((face,k)=>a.push([face.map(j=>v[j]),id,color,k]))
- }
+ const a=[],wall=[249,246,236],glass=[68,100,122],trim=[54,65,75],rail=[148,185,198],white=[250,252,255]
  for(let l=1;l<=5;l++){
- const y=3.6*(l-1)
- box(0,y,0,l===5?44:57,.3,l===5?13:19,'','#c1ccda')
- if(l===1||l===5){box(0,y+.3,0,l===1?54:42,2.7,l===1?17:12,'','#a1b6c8');continue}
- box(0,y+.3,0,39,2.9,5.7,'','#c6d1de')
+ const y=3*(l-1)
+ function box(x,h,z,w,t,d,color,id=''){
+ const v=Array.from({length:8},(_,k)=>[x+(k&1?w:-w)/2,y+h+(k&2?t:0),z+(k&4?d:-d)/2])
+ ;[[0,1,3,2],[5,4,6,7],[0,2,6,4],[1,5,7,3],[2,3,7,6],[0,4,5,1]].forEach(([i,j,k,m],side)=>{
+ const col=color.map(c=>c*[.79,.98,.69,.83,1,.6][side])
+ a.push([[v[i],v[j],v[k]],id,col,0,l],[[v[i],v[k],v[m]],id,col,0,l])
+ })
+ }
+ box(0,0,0,56.5,.19,18.5,white)
+ if(l===1||l===5){
+ if(l===1){
+ box(0,.15,0,13,2.85,17,trim)
+ for(const sign of [-1,1]){
+ box(0,.21,sign*8.55,4,2.35,.15,glass)
+ for(let x=-26;x<=26;x+=4)if(Math.abs(x)>6){
+ box(x,.15,sign*7.7,.45,2.85,.45,[99,111,118])
+ box(x,.19,sign*6,.09,.015,5,white)
+ }
+ }
+ }else{
+ box(0,.19,0,52,2.8,14,[165,103,73])
+ for(const sign of [-1,1]){
+ for(let x=-24;x<=24;x+=4)box(x,.2,sign*7,1.66,2.1,.16,glass)
+ for(let z=-4;z<=4;z+=4)box(sign*26,.2,z,.16,2.1,1.66,glass)
+ }
+ box(0,3,0,52.4,.15,14.4,[144,157,157])
+ }
+ continue
+ }
+ box(0,.19,0,40,2.8,6,wall)
+ box(0,.19,6,8,2.8,5.1,wall)
+ for(let a of [0])box(a,.25,8.6,1.66,2.5,.15,glass)
  points.forEach(([x,z],i)=>{
- const u=label(l,i+1)
- box(x,y+.3,z,7.8,3,5.8,u,'#ecf1f7')
- const side=z>=0?1:-1
- for(const a of [-2,1.6])box(x+a,y+1,z+side*2.94,1.9,1.7,.1,u,'#64869e')
- if(z)box(x,y+.45,z+side*3.35,5,.24,1.3,u,'#cbd6da')
+ const u=label(l,i+1),side=z>=0?1:-1
+ box(x,.19,z,7.99,2.81,5.99,wall,u)
+ if(Math.abs(x)===24)for(let a of [-1.4,1.4])box(Math.sign(x)*28,.6,z+a,0.12,1.92,1.1,glass,u)
+ if(!z)return
+ for(const a of [-1.7,1.7]){
+ const X=x+a,balcony=a<0
+ box(X,.33,side*9,balcony?1.45:2.23,2.12,.16,trim,u)
+ box(X,.42,side*9.1,balcony?1.29:2.05,1.94,.1,[128,159,175],u)
+ box(X,.33,side*9.17,.06,2.12,.05,trim,u)
+ if(!balcony)continue
+ box(X,.14,side*9.6,2,.19,1.3,white,u)
+ box(X,1.22,side*10.2,2,.08,.08,trim,u)
+ for(const dx of [-.96,-.48,0,.48,.96])box(X+dx,.33,side*10.2,.06,.9,.07,trim,u)
+ for(const dx of [-.96,.96])box(X+dx,1.22,side*9.6,.07,.08,1.2,trim,u)
+ }
  })
  }
  return a
  }
- const simple=schematic()
+ geometry=schematic()
  function parse(buf){
  const dv=new DataView(buf),len=dv.getUint32(12,true),start=28+len
  if(dv.getUint32(0,true)!==0x46546c67||len>1500000||start>buf.byteLength)throw Error()
@@ -94,7 +133,7 @@ function mount(parent,app){
  return a
  }
  function show(g){geometry=g;detailed=true;source.textContent='Medická · objekt B · GLB · výber 2.–4. NP';draw()}
- source.textContent='Orientačná schéma · 2.–4. NP. Podrobný model otvor zo súboru Medicka_Objekt_B.glb.'
+ source.textContent='Orientačný model · Pre zobrazenie prototypu načítaj Medicka_Objekt_B.glb.'
  const input=q('input')
  input.onchange=async()=>{const file=input.files[0];if(!file)return
  try{if(file.size>12000000)throw Error();const buf=await file.arrayBuffer();show(parse(buf));cache(buf)}catch{alert('Vyber súbor Medicka_Objekt_B.glb. Pôvodný pohľad zostal zachovaný.')}input.value=''}
@@ -111,21 +150,21 @@ function mount(parent,app){
  cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||stopped)return
  const dpr=drag?1:Math.min(devicePixelRatio,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr)
- const c=Math.cos(angle),s=Math.sin(angle),a=Math.sin(tilt),b=Math.cos(tilt),scale=Math.min((w-28)/(60*Math.abs(c)+24*Math.abs(s)),(h-34)/((60*Math.abs(s)+24*Math.abs(c))*a+(f?f*3.5:19)*b))
+ const c=Math.cos(angle),s=Math.sin(angle),a=Math.sin(tilt),b=Math.cos(tilt),scale=zoom*Math.min((w-28)/(60*Math.abs(c)+24*Math.abs(s)),(h-34)/((60*Math.abs(s)+24*Math.abs(c))*a+(f?f*3.5:19)*b))
  const project=([x,y,z])=>[w/2+(x*c-z*s)*scale,h/2+((x*s+z*c)*a-(y-(f?f*1.6:8))*b)*scale,(x*s+z*c)*b+(y-(f?f*1.6:8))*a]
- const live=detailed
+ 
  const faces=[]
- for(const [v,u,color,k,l] of live?geometry:simple){
- const level=l||Number(u[1])||Math.round(v[0][1]/3.6)+1
+ for(const [v,u,color,k,l] of geometry){
+ const level=l
  if(f&&level>f)continue
- let pts=v.map(project),depth=pts.reduce((sum,p)=>sum+p[2],0)/pts.length
- faces.push([depth,pts,u,color,k])
+ let pts=v.map(project)
+ faces.push([pts,u,color])
  }
- faces.sort((x,y)=>x[0]-y[0]);hit=[]
+ hit=[]
  const W=canvas.width,H=canvas.height
- const pixels=live?ctx.createImageData(W,H):null,zbuf=live?new Float32Array(W*H).fill(-Infinity):null
- const ids=live?new Uint8Array(W*H):null
- pickPixel=live?(x,y)=>units[ids[Math.floor(y*dpr)*W+Math.floor(x*dpr)]-1]:null
+ const pixels=ctx.createImageData(W,H),zbuf=new Float32Array(W*H).fill(-Infinity)
+ const ids=new Uint8Array(W*H)
+ pickPixel=(x,y)=>units[ids[Math.floor(y*dpr)*W+Math.floor(x*dpr)]-1]
  function raster(p,col,u){
   const [[x,y,z],[x2,y2,z2],[x3,y3,z3]]=p
   const dx=x2-x,dy=y2-y,ex=x3-x,ey=y3-y,det=dx*ey-dy*ex
@@ -141,17 +180,10 @@ function mount(parent,app){
    ids[k]=uid;zbuf[k]=depth;pixels.data[4*k]=r;pixels.data[4*k+1]=g;pixels.data[4*k+2]=b;pixels.data[4*k+3]=255
   }
  }
- for(const [,p,u,color,k] of faces){
- if(live){raster(p,color,u);continue}
- ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let j=1;j<p.length;j++)ctx.lineTo(p[j][0],p[j][1]);ctx.closePath()
- ctx.fillStyle=color;ctx.fill()
- if(!live&&k!==4){ctx.fillStyle=k===2||k===3?'#14345633':'#14345612';ctx.fill()}
- if(u&&(chosen===u||markers[u])){ctx.fillStyle=chosen===u?'#1262dfaa':'#ef731488';ctx.fill()}
- if(u&&(!f||+u[1]===f))hit.push([p,u])
- }
- if(live)ctx.putImageData(pixels,0,0)
+ for(const [p,u,color] of faces)raster(p,color,u)
+ ctx.putImageData(pixels,0,0)
  if(f)points.forEach(([x,z],i)=>{
- let u=label(f,i+1),[px,py]=project([x,(live?3:3.6)*f+.3,z])
+ let u=label(f,i+1),[px,py]=project([x,3*f+.3,z])
  ctx.beginPath();ctx.arc(px,py,w<460?9:12,0,2*Math.PI);ctx.fillStyle=chosen===u?'#125bd6':markers[u]?'#bc490c':'#233e59';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.3;ctx.stroke()
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='white';ctx.font='bold '+(w<460?10:12)+'px system-ui';ctx.fillText(u.slice(-2),px,py)
  hit.push([[[px-11,py-11],[px+11,py-11],[px+11,py+11],[px-11,py+11]],u])
@@ -159,8 +191,10 @@ function mount(parent,app){
  })
  }
  function pick(u){chosen=u;f=+u[1];filter='open';firm='';refresh();if(q('#detail').getBoundingClientRect().top>innerHeight-100)q('#detail').scrollIntoView({block:'center',behavior:'smooth'})}
- function reset(){angle=-.29;tilt=f?.62:.29;draw()}
+ function reset(){zoom=1;angle=f?-.12:-.46;tilt=f?1.06:.33;draw()}
  q('#reset').onclick=reset
+ q('#plus').onclick=()=>{zoom=Math.min(1.7,zoom+.2);draw()}
+ q('#minus').onclick=()=>{zoom=Math.max(.65,zoom-.2);draw()}
  canvas.onpointerdown=e=>{if(!e.isPrimary)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]}
  canvas.onpointermove=e=>{if(!drag||!e.isPrimary)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.hypot(dx,dy)<5)return;angle=drag[2]+dx*.012;tilt=Math.min(1.48,Math.max(.09,drag[3]+dy*.009));draw()}
  canvas.onpointercancel=()=>{drag=null;draw()}
@@ -180,6 +214,7 @@ function mount(parent,app){
  revision=signature(all);markers={}
  for(const x of all)if(!app.closed(x)){const key=unit(x.location);markers[key]=(markers[key]||0)+1}
  q('#floors').replaceChildren(...[0,2,3,4].map(l=>button(l?l+'. NP':'Celok',()=>{f=l;chosen='';firm='';reset();refresh()},f===l?'on':'')))
+ q('details').open=!!f&&!chosen
  q('.units').replaceChildren(...units.filter(u=>!f||+u[1]===f).map(u=>{
  const b=button(u,()=>pick(u),chosen===u?'on':markers[u]?'warn':'')
  if(markers[u]){let n=document.createElement('span');n.textContent=markers[u]+' otv.';b.append(n)}
@@ -246,7 +281,7 @@ toggle.onclick=()=>{
  else{add.click();if(!document.getElementById('defectModal').classList.contains('hidden')){const field=document.getElementById('defectLocation');field.value=u;field.dispatchEvent(new Event('input',{bubbles:true}))}}
  }
  })
- toggle.textContent='Zavrieť 3D · Zoznam vád';toggle.setAttribute('aria-expanded','true')
+ toggle.textContent='Zavrieť 3D';toggle.setAttribute('aria-expanded','true')
 }
 new MutationObserver(check).observe(panel,{attributes:true,attributeFilter:['class']})
 document.getElementById('globalProject')?.addEventListener('change',()=>setTimeout(check,0))
