@@ -28,6 +28,11 @@ function mount(parent,app){
  .units span{font-size:11px}.warn{color:#ab420b;background:#ffeddd}.list{max-height:62vh;overflow:auto}
  .issue{display:grid;text-align:left;width:100%;gap:6px;padding:13px 3px;border-top:1px solid #e1e7ef;background:transparent;border-radius:0;white-space:normal;overflow-wrap:anywhere;font-size:14px}
  .issue b{color:#125bd6}.issue small{font-weight:500}.issue:hover{background:#f4f7fc}
+ .issue{grid-template-columns:1fr auto;align-items:center;padding:15px 4px;gap:7px}
+ .issue span{grid-column:1/-1;font-weight:500;line-height:1.45}
+ .issue b,.issue time{font-size:12px}.issue time,.issue small{justify-self:end}
+ .issue small{padding:3px 7px;background:#edf3ff;border-radius:10px}.issue.late small,.issue.late time{color:#b43e27}.issue.late small{background:#ffebe5}
+ #filters{display:grid;grid-template-columns:1fr 1fr}#filters button{font-size:13px;padding:8px 2px}
  .file{font-size:12px;display:inline-flex;align-items:center}.foot{margin-top:12px}.foot small{flex:1}
  select{width:100%;appearance:auto;margin:10px 0;font-size:16px;font-weight:400}.empty{padding:20px 4px;color:#60728a}
  @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}section{padding:12px}canvas{height:228px}.list{max-height:none}button{padding:9px;font-size:13px}.units button{font-size:12px}.bar{gap:8px}}
@@ -336,12 +341,13 @@ function mount(parent,app){
  q('#plan').hidden=!app.plan||!f
  q('#all').parentElement.style.display=chosen||app.plan&&f?'flex':'none'
  const base=scoped.filter(x=>!firm||(x.companyId||'-')===firm)
- const matches=(x,k)=>k==='all'||(k==='done')===app.closed(x)
- q('#filters').replaceChildren(...[['open','Otvorené'],['done','Hotové'],['all','Všetky']].map(([k,t])=>button(t+' '+base.filter(x=>matches(x,k)).length,()=>{filter=k;refresh()},filter===k?'on':'')))
+ const late=x=>!app.closed(x)&&x.dueDate&&x.dueDate<(typeof todayISO==='function'?todayISO():new Date().toLocaleDateString('sv-SE'))
+ const matches=(x,k)=>k==='all'||(k==='late'?late(x):(k==='done')===app.closed(x))
+ q('#filters').replaceChildren(...[['all','Všetky'],['open','Otvorené'],['late','Po termíne'],['done','Hotové']].map(([k,t])=>button(t+' '+base.filter(x=>matches(x,k)).length,()=>{filter=k;refresh()},filter===k?'on':'')))
  const list=q('.list');list.replaceChildren()
  base.filter(x=>matches(x,filter)).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999')).forEach(x=>{
- const b=button('',()=>app.edit(x,unit(x.location)),'issue')
- for(const [tag,t] of [['small',x.location+' · '+x.status],['span',x.description],['b',app.company(x.companyId)+' · '+(x.dueDate?x.dueDate.split('-').reverse().join('. '):'Bez termínu')]]){const el=document.createElement(tag);el.textContent=t;b.append(el)}
+ const b=button('',()=>app.edit(x,unit(x.location)),late(x)?'issue late':'issue')
+ for(const [tag,t] of [['strong',x.location],['small',late(x)?'Po termíne':x.status],['span',x.description||x.number],['b',app.company(x.companyId)],['time',x.dueDate?'Do '+x.dueDate.split('-').reverse().join('. '):'Bez termínu']]){const el=document.createElement(tag);el.textContent=t;b.append(el)}
  list.append(b)
  })
  if(!list.children.length){const el=document.createElement('div');el.className='empty';el.textContent=chosen?'V tomto výbere nie sú vady.':'Vyber byt v modeli alebo podľa čísla.';list.append(el)}

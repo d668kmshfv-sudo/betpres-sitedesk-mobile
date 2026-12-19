@@ -108,3 +108,58 @@ html body #sdDock button[hidden],html body:has(#sidebar.open,.modal:not(.hidden)
 html body #sdDock svg,html body #sidebar .nav-icon svg,html body .site-hero-actions svg{pointer-events:none}
 }
 }
+@media screen{
+html body #defects.dvReady .defect-metrics,html body #defects.dvModel :is(.defect-toolbar,#defectCompanyGroups,.header-actions),html body #defects.dvReady:not(.dvSelecting) :is([data-select-defect],[data-select-defect-company]),html body #defects.dvReady .defect-record-type:not(.bozp),html body #defects.dvReady .defect-meta br,html body #defects.dvReady .defect-photo-strip:not(:has(img)){display:none!important}
+#defects.dvReady .page-title{margin-bottom:8px!important;gap:10px!important}
+#defects.dvReady .header-actions{display:flex!important;align-items:center!important;flex-wrap:wrap!important}
+#defects.dvReady summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:13px;font-weight:650;color:var(--sd-link);background:var(--sd-hover);border-radius:11px;width:fit-content}
+#defects.dvReady summary::-webkit-details-marker{display:none}
+#defects.dvReady summary:after{content:'  +'}
+#defects.dvReady details[open]>summary:after{content:'  −'}
+#defects.dvReady .dvDelete summary:after{content:''}
+#defects.dvReady .dvMore[open]>*{margin:4px 2px}
+html body #defects.dvReady .defect-toolbar{display:grid!important;gap:12px!important;padding:12px!important;margin:10px 0 16px!important}
+#defects .dvQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+html body #defects .dvQuick button{display:flex!important;justify-content:center;align-items:center;gap:8px;padding:10px 2px!important;font:600 14px var(--sd-font)!important;background:var(--sd-input)!important;color:var(--sd-muted)!important;box-shadow:none!important;border:1px solid transparent!important;border-radius:11px!important}
+html body #defects .dvQuick button strong{font:700 19px var(--sd-font)!important;color:inherit!important}
+html body #defects .dvQuick [data-mode=late]{color:#b43e27!important;background:#fff0eb!important}
+html body #defects .dvQuick button[aria-pressed=true]{color:white!important;background:var(--sd-blue)!important}
+html body #defects .dvQuick [data-mode=late][aria-pressed=true]{background:#b43e27!important}
+#defects .dvTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#defects .dvTools>label{flex:1;min-width:170px;font-size:0!important;gap:0!important;margin:0!important}
+html body #defects .dvTools #defectSearch{font-size:16px!important;height:42px!important;margin:0!important;width:100%!important;padding:8px 12px!important;background:var(--sd-input)!important;border:1px solid var(--sd-line)!important;border-radius:10px!important;color:var(--sd-ink)!important}
+#defects .dvTools details[open]{flex:1 0 100%;min-width:0}
+html body #defects .dvTools .defect-filter-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))!important;gap:8px!important;margin:12px 0!important}
+#defects .dvTools .defect-selection-actions{display:flex!important;flex-wrap:wrap!important;gap:8px}
+html body #defects.dvReady .defect-company-group{padding:0!important;overflow:hidden!important;margin:0 0 14px!important}
+html body #defects.dvReady .defect-company-head{display:flex!important;justify-content:space-between!important;align-items:center!important;padding:11px 15px!important;gap:6px!important}
+#defects.dvReady .defect-company-head>div{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#defects.dvReady .defect-company-head strong{font-size:15px!important;overflow-wrap:anywhere}
+#defects.dvReady .defect-company-head span{font-size:12px!important;font-weight:500!important}
+html body #defects.dvReady .defect-row{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto minmax(115px,auto) auto!important;grid-template-areas:'check main photo num actions' 'check meta photo num actions'!important;align-items:center!important;gap:4px 10px!important;padding:14px!important;margin:0!important;border:none!important;border-top:1px solid var(--sd-line)!important;border-radius:0!important}
+#defects.dvReady .defect-row>*{min-width:0!important;overflow-wrap:anywhere}
+#defects.dvReady .defect-row input{grid-area:check;width:20px!important;height:20px!important}
+#defects.dvReady .defect-main{grid-area:main;cursor:pointer}
+#defects.dvReady .dvTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#defects.dvReady .dvTop strong{color:var(--sd-ink)!important;font-size:16px!important}
+#defects.dvReady .defect-main p{font-size:15px!important;line-height:1.42!important;color:var(--sd-ink)!important;margin:5px 0 0!important;white-space:pre-line}
+#defects.dvReady .defect-status{font:650 11px var(--sd-font)!important;padding:4px 8px!important;border-radius:20px!important;background:#e7efff!important;color:#2154aa!important}
+#defects.dvReady .defect-status.closed{background:#dff8ef!important;color:#11634d!important}
+#defects.dvReady .defect-status.overdue{background:#ffebe5!important;color:#b43e27!important}
+#defects.dvReady .defect-meta{grid-area:meta}
+#defects.dvReady .defect-number{grid-area:num;display:flex!important;flex-direction:column-reverse;gap:4px}
+#defects.dvReady :is(.defect-number,.defect-meta) strong{font:500 12px var(--sd-font)!important;color:var(--sd-muted)!important}
+#defects.dvReady .defect-number small{font:650 13px var(--sd-font)!important;color:var(--sd-ink)!important}
+#defects.dvReady .dvLate .defect-number small{color:#d15337!important}
+#defects.dvReady .defect-photo-strip{grid-area:photo}
+html body #defects.dvReady .defect-actions{grid-area:actions;display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:wrap!important}
+@media(max-width:760px){
+html body #defects .dvQuick button{flex-direction:column-reverse;gap:3px;font-size:clamp(10px,2.85vw,13px)!important;white-space:nowrap}
+#defects .dvTools>label{flex-basis:100%}
+html body #defects.dvReady .defect-row{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:'main main' 'meta meta' 'photo photo' 'num actions'!important;gap:3px 6px!important;padding:12px!important}
+html body #defects.dvSelecting .defect-row{grid-template-columns:24px minmax(0,1fr) auto!important;grid-template-areas:'check main main' 'meta meta meta' 'photo photo photo' 'num actions actions'!important}
+#defects.dvReady .defect-actions:has(details[open]){flex-direction:column}
+#defects.dvReady .defect-actions button{width:auto!important;min-width:0!important}
+#defects.dvReady .defect-company-head button{width:auto!important}
+}
+}

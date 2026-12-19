@@ -69,3 +69,71 @@ new MutationObserver(update).observe(sidebar,{subtree:true,attributes:true,attri
 window.addEventListener('resize',update);window.addEventListener('load',update);update()
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sidebar.classList.contains('open'))close.click()})
 })()
+
+;(()=>{
+ 'use strict'
+ const root=document.getElementById('defects'),get=id=>document.getElementById(id)
+ if(!root||typeof filteredDefects!=='function'||typeof renderDefects!=='function')return
+ const groups=get('defectCompanyGroups'),bar=root.querySelector('.defect-toolbar'),grid=bar.querySelector('.defect-filter-grid'),actions=bar.querySelector('.defect-selection-actions'),head=root.querySelector('.header-actions'),model=root.querySelector('.sd-model-bar')
+ const el=(tag,cls,t)=>{const a=document.createElement(tag);a.className=cls;a.textContent=t||'';return a}
+ const drawer=(title,cls)=>{const d=el('details',cls);d.append(el('summary','',title));return d}
+ const more=drawer('Ďalšie možnosti','dvMore'),filters=drawer('Filtre','dvFilters'),batch=drawer('Výber a PDF','dvBatch')
+ more.append(get('refreshMobileDefects'),get('recoverLocalDefects'));head.append(more)
+ const quick=el('div','dvQuick'),tools=el('div','dvTools'),search=get('defectSearch').closest('label'),clear=el('button','ghost','Zrušiť filtre')
+ clear.type='button';get('defectSearch').placeholder='Byt, firma, popis alebo číslo'
+ filters.append(grid,clear)
+ actions.prepend(get('exportSelectedDefectsPdf'));batch.append(actions)
+ tools.append(search,filters,batch);bar.append(quick,tools)
+ const modes=[['all','Všetky'],['open','Otvorené'],['late','Po termíne'],['done','Hotové']]
+ let mode='all'
+ const original=filteredDefects
+ const pass=(x,k)=>k==='all'||(k==='late'?defectIsOverdue(x):defectIsClosed(x)===(k==='done'))
+ filteredDefects=function(){return original().filter(x=>pass(x,mode))}
+ for(const [key,name] of modes){
+  const b=el('button','',name);b.type='button';b.dataset.mode=key;b.append(el('strong',''))
+  b.onclick=()=>{mode=key;renderDefects()}
+  quick.append(b)
+ }
+ const selects=[...grid.querySelectorAll('select')]
+ clear.onclick=()=>{for(const s of selects)s.value='';get('defectSearch').value='';mode='all';renderDefects()}
+ const sync=()=>{
+  const rows=original()
+  for(const b of quick.children){
+   b.setAttribute('aria-pressed',String(mode===b.dataset.mode))
+   b.lastChild.textContent=rows.filter(x=>pass(x,b.dataset.mode)).length
+  }
+  const n=selects.filter(x=>x.value).length
+  filters.firstChild.textContent=n?'Filtre · '+n:'Filtre'
+  const count=Number(get('defectSelectedCount').textContent)
+  batch.firstChild.textContent=count?'Výber a PDF · '+count:'Výber a PDF'
+  root.classList.toggle('dvSelecting',batch.open||count>0)
+  for(const g of groups.querySelectorAll('.defect-company-group')){
+   const items=g.querySelectorAll('.defect-row')
+   g.querySelector('.defect-company-head span').textContent=items.length+' '+(items.length===1?'záznam':items.length<5?'záznamy':'záznamov')
+   for(const r of items){
+    const status=r.querySelector('.defect-status'),main=r.querySelector('.defect-main'),num=r.querySelector('.defect-number'),meta=r.querySelector('.defect-meta'),edit=r.querySelector('[data-edit-defect]')
+    if(!status||!main||!num||!edit||r.hasAttribute('data-dv'))continue
+    r.dataset.dv='1'
+    r.classList.toggle('dvLate',status.classList.contains('overdue'))
+    const loc=main.querySelector('strong'),who=meta.querySelector('strong')
+    if(who.textContent===g.querySelector('.defect-company-head strong').textContent)who.hidden=true
+    const top=el('div','dvTop')
+    top.append(loc,status);main.prepend(top)
+    const due=num.querySelector('small');due.textContent=due.textContent==='bez termínu'?'Bez termínu':'Do '+due.textContent
+    const del=r.querySelector('[data-delete-defect]'),d=drawer('•••','dvDelete')
+    d.firstChild.setAttribute('aria-label','Ďalšie akcie pre '+num.querySelector('strong').textContent)
+    del.before(d);d.append(del)
+    edit.setAttribute('aria-label','Upraviť '+loc.textContent+' '+num.querySelector('strong').textContent)
+    main.onclick=()=>edit.click()
+   }
+  }
+ }
+ batch.ontoggle=()=>root.classList.toggle('dvSelecting',batch.open||Number(get('defectSelectedCount').textContent)>0)
+ new MutationObserver(sync).observe(groups,{childList:true})
+ if(model){
+ const toggle=model.querySelector('button')
+ const switchView=()=>{const on=toggle.getAttribute('aria-expanded')==='true'&&!model.hidden;root.classList.toggle('dvModel',on);if(on&&toggle.textContent!=='← Zoznam vád')toggle.textContent='← Zoznam vád'}
+ new MutationObserver(switchView).observe(model,{attributes:true,subtree:true,attributeFilter:['aria-expanded','hidden']});switchView()
+ }
+ root.classList.add('dvReady');sync()
+})()
