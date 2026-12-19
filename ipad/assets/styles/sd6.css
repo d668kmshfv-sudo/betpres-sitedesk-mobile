@@ -1,0 +1,35 @@
+@media screen{
+html body #workers #sdShiftHost{display:none!important}
+html body #workers.active.sdQuick{display:block!important;overflow:auto!important;background:#f3f6fa!important;min-height:0!important;padding:12px 0 90px!important;max-width:100%!important}
+html body .app-shell main.main #workers.active.sdQuick>:not(#sdShiftHost){display:none!important}
+html body .app-shell main.main #workers.active.sdQuick #sdShiftHost{display:block!important;height:auto!important;max-width:100%!important}
+html body #workers:not(.sdQuick) #sdOpenShifts{display:inline-flex!important;background:#125bd6!important;color:#fff!important;padding:11px 14px!important;font:600 14px system-ui!important;border-radius:12px!important;border:none!important;align-items:center!important;white-space:normal!important}
+html body .app-shell .site-sidebar .nav-btn{box-shadow:none!important;border-radius:12px!important;font:600 14px system-ui!important}
+html body .app-shell .site-sidebar .nav-btn.active{background:#e8f0fe!important;color:#125bd6!important}
+html body .app-shell .main .view .page-title h1{font:700 clamp(21px,2.1vw,28px)/1.2 system-ui!important;letter-spacing:-.6px!important}
+html body .app-shell .main .view :is(.panel,.project-card),html body .modal .modal-card{border:1px solid #e1e7ef!important;border-radius:18px!important;box-shadow:none!important}
+html body .app-shell .main .view :is(.header-actions,.panel-head) button:not(.danger):not(.delete),html body .modal-actions button[type=submit]{box-shadow:none!important;border-radius:11px!important;font:600 14px system-ui!important}
+html body .app-shell .main .view .header-actions button:not(.danger):not(.ghost):not(.delete){background:#125bd6!important;color:#fff!important}
+html body .app-shell .main .view .header-actions button.ghost:not(.danger){background:#e8f0fe!important;color:#125bd6!important}
+html body .modal-card .form-grid :is(input:not([type=checkbox]),textarea,select){border-radius:11px!important;font-weight:400!important}
+}
+@media screen{
+html body #dashboard :is(.dashboard-brand-strip,.site-hero,.site-kpi){background:#fff!important;color:#112444!important;box-shadow:none!important;border:1px solid #e1e7ef!important;border-radius:18px!important}
+html body #dashboard .site-hero::before,html body #dashboard .site-hero::after{content:none!important}
+html body #dashboard .site-hero .site-hero-copy :is(p,h1,span,strong),html body #dashboard .site-kpi :is(strong,span){color:#112444!important;text-shadow:none!important}
+html body #dashboard .site-hero .site-hero-actions button,html body #dashboard .site-hero .site-date-pill,html body #dashboard .site-kpi-icon{background:#e8f0fe!important;color:#125bd6!important;border:0!important;box-shadow:none!important;border-radius:12px!important}
+html body #dashboard .site-hero-actions button :is(strong,span,small){color:#125bd6!important}
+html body #dashboard .site-hero .site-hero-actions button:hover{background:#d9e8ff!important}
+html body #dashboard .site-hero .site-hero-actions button strong{font:600 14px system-ui!important}
+html body #dashboard .site-hero #dashTitle{font:700 clamp(23px,3vw,32px)/1.2 system-ui!important;letter-spacing:-.7px!important}
+html body #dashboard .site-kpi small{color:#61728b!important}
+html body .app-shell header.site-topbar{background:white!important;box-shadow:none!important;border-bottom:1px solid #e1e7ef!important}
+html body .app-shell header.site-topbar #globalProject{font:600 16px system-ui!important;color:#112444!important;background:#f3f6fa!important;border:1px solid #e1e7ef!important;border-radius:12px!important}
+html body #menuBtn{background:#125bd6!important;color:#fff!important;box-shadow:none!important;border-radius:12px!important}
+@media(max-width:800px){html body #dashboard .site-kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+html body #dashboard .site-kpis .site-kpi{padding:12px!important;min-width:0!important;gap:6px!important;flex-wrap:wrap!important;overflow-wrap:anywhere!important;height:auto!important}
+html body #dashboard .site-kpis .site-kpi-icon{display:none!important}
+html body #dashboard .site-kpis .site-kpi span{font-size:11px!important;letter-spacing:0!important;white-space:normal!important}
+html body #dashboard .site-kpis .site-kpi strong{font-size:22px!important}
+html body #dashboard .dashboard-brand-certs{display:none!important}}
+}
